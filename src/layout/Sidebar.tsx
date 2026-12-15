@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, NavLink, matchPath, useLocation } from 'react-router-dom';
+import { Link, matchPath, useLocation } from 'react-router-dom';
 import { ChevronDown, ChevronRight, PanelLeft, Search, Settings, X } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { Avatar } from '@/components/ui';
@@ -24,7 +24,7 @@ function useOpenParents(pathname: string) {
   });
   useEffect(() => localStorage.setItem(OPEN_STORE, JSON.stringify(open)), [open]);
   useEffect(() => {
-    const p = navTree.flatMap((g) => g.items).find((i) => isParent(i) && i.children.some((c) => matchPath(c.to, pathname)));
+    const p = navTree.flatMap((g) => g.items).find((i) => isParent(i) && i.children.some((c) => matchPath(leafPath(c.to), pathname)));
     if (p && isParent(p)) setOpen((o) => (o.includes(p.key) ? o : [...o, p.key]));
   }, [pathname]);
   const toggle = (k: string) => setOpen((o) => (o.includes(k) ? o.filter((x) => x !== k) : [...o, k]));
@@ -32,6 +32,14 @@ function useOpenParents(pathname: string) {
 }
 
 const OPEN_STORE = 'esk.sidebar.open';
+
+/** Bağlantı "/yol#bölüm" ise yol + bölüm birlikte, değilse yalnız yol eşleşir. */
+function isLeafActive(to: string, pathname: string, hash: string) {
+  const [path, frag] = to.split('#');
+  if (!matchPath({ path: path!, end: true }, pathname)) return false;
+  return frag ? hash === `#${frag}` : true;
+}
+const leafPath = (to: string) => to.split('#')[0]!;
 const norm = (t: string) => t.toLocaleLowerCase('tr-TR');
 
 /** Aramaya göre ağacı süz: üst menü adı eşleşirse tüm altları kalır, yoksa yalnız eşleşen altlar. */
@@ -64,20 +72,22 @@ function Collapse({ open, children }: { open: boolean; children: React.ReactNode
 const rowCls = 'group/i flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-left transition-colors duration-100';
 
 function LeafRow({ item, onNavigate }: { item: NavLeaf; onNavigate?: () => void }) {
+  const { pathname, hash } = useLocation();
+  const active = isLeafActive(item.to, pathname, hash);
   return (
-    <NavLink to={item.to} end={item.to === '/'} onClick={onNavigate}
-      className={({ isActive }) => cn(rowCls, isActive ? 'is-active bg-fill-secondary font-medium text-label' : 'text-label-secondary hover:bg-fill-tertiary hover:text-label')}>
+    <Link to={item.to} onClick={onNavigate} aria-current={active ? 'page' : undefined}
+      className={cn(rowCls, active ? 'is-active bg-fill-secondary font-medium text-label' : 'text-label-secondary hover:bg-fill-tertiary hover:text-label')}>
       <item.icon className="size-4 shrink-0 text-label-tertiary group-[.is-active]/i:text-accent" strokeWidth={1.5} />
       <span className="flex-1 truncate">{item.title}</span>
       {item.badge ? <span className="text-[12px] text-label-tertiary tabular-nums">{item.badge}</span> : null}
-    </NavLink>
+    </Link>
   );
 }
 
 /** İç içe menü: üst satır aç/kapa; altlar solda ince bir kılavuz çizgisiyle girintili. */
 function ParentRow({ item, open, onToggle, onNavigate }: { item: NavParent; open: boolean; onToggle: () => void; onNavigate?: () => void }) {
   const { pathname } = useLocation();
-  const containsActive = item.children.some((c) => matchPath(c.to, pathname));
+  const containsActive = item.children.some((c) => matchPath(leafPath(c.to), pathname));
   return (
     <>
       <button type="button" onClick={onToggle} aria-expanded={open}

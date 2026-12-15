@@ -1,38 +1,24 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
+import { componentSections } from '@/layout/nav';
 import { Bell, Download, Heart, Inbox, Info, Mail, MoreHorizontal, Pencil, Plus, Settings, Share, Star, Trash2, TriangleAlert, Wifi } from 'lucide-react';
 import {
   Alert, Avatar, AvatarGroup, Badge, Banner, BarChart, Button, Card, Checkbox, DonutChart, Drawer, EmptyState, IconButton, IconTile, LineChart, ListRow, Menu, Modal,
   PageHeader, Progress, Ring, SearchField, Section, Segmented, Select, Skeleton, Slider, Spinner, StatTile, Switch, TextArea, TextField, type ButtonVariant, type Tone,
 } from '@/components/ui';
 import { useToast } from '@/lib/toast';
-import { cn } from '@/lib/cn';
+import { Demo, MoreDemos, Row } from './ComponentsMore';
 
-const sections = [
-  ['buttons', 'Düğmeler'], ['inputs', 'Form'], ['selection', 'Seçim'], ['badges', 'Rozet ve avatar'], ['lists', 'Liste'],
-  ['feedback', 'Geri bildirim'], ['overlays', 'Pencereler'], ['charts', 'Grafikler'], ['empty', 'Boş durum'],
-] as const;
-
-function Demo({ id, title, desc, children }: { id: string; title: string; desc: string; children: ReactNode }) {
-  return (
-    <section id={id} className="scroll-mt-28">
-      <h2 className="text-title2 font-semibold">{title}</h2>
-      <p className="mt-1 mb-4 text-subheadline text-label-secondary">{desc}</p>
-      {children}
-    </section>
-  );
-}
-
-function Row({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
-  return (
-    <div className="grid gap-3 py-4 not-last:hairline-b md:grid-cols-[140px_1fr] md:items-center">
-      <span className="text-footnote font-semibold text-label-secondary">{label}</span>
-      <div className={cn('flex flex-wrap items-center gap-3', className)}>{children}</div>
-    </div>
-  );
-}
 
 /** Kitchen sink: tüm bileşenler, tüm tür / boyut / durumlarıyla. */
 export function ComponentsPage() {
+  // Sol menüden ya da adres çubuğundan gelen #bölüm'e kay (sayfa tembel yüklendiği için yüklenince de).
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (!hash) return;
+    const t = setTimeout(() => document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' }), 60);
+    return () => clearTimeout(t);
+  }, [hash]);
   const toast = useToast();
   const [text, setText] = useState('');
   const [email, setEmail] = useState('yanlis@');
@@ -54,8 +40,8 @@ export function ComponentsPage() {
       <PageHeader title="Bileşenler" subtitle="Tailwind ile yazılmış eskepe bileşen kütüphanesi — sade SaaS dili, açık/koyu mod ve marka rengine duyarlı." crumbs={[{ label: 'Kitchen Sink' }, { label: 'Bileşenler' }]} />
 
       <nav className="sticky top-14 z-20 -mx-4 -mt-6 flex gap-1 overflow-x-auto border-b border-separator bg-bg-grouped px-4 py-2 sm:-mx-6 sm:px-6" aria-label="Bölümler">
-        {sections.map(([id, t]) => (
-          <a key={id} href={`#${id}`} className="shrink-0 rounded-md px-2.5 py-1 text-subheadline font-medium text-label-secondary transition-colors hover:bg-fill-tertiary hover:text-label">{t}</a>
+        {componentSections.map(({ id, title: t }) => (
+          <a key={id} href={`#${id}`} aria-current={hash === `#${id}` ? 'location' : undefined} className="shrink-0 rounded-md px-2.5 py-1 text-subheadline font-medium text-label-secondary transition-colors hover:bg-fill-tertiary hover:text-label aria-[current]:bg-fill-secondary aria-[current]:text-label">{t}</a>
         ))}
       </nav>
 
@@ -75,7 +61,7 @@ export function ComponentsPage() {
         </Card>
       </Demo>
 
-      <Demo id="inputs" title="Form" desc="Gri dolgulu metin alanı, arama kutusu, seçim listesi, çok satırlı alan; ipucu ve hata durumu.">
+      <Demo id="inputs" title="Form" desc="Çerçeveli metin alanı, arama kutusu, seçim listesi, çok satırlı alan; ipucu ve hata durumu.">
         <Card className="grid gap-5 md:grid-cols-2">
           <TextField label="Ad" placeholder="Adınızı yazın" value={text} onChange={setText} hint="Profilinizde görünür" />
           <TextField label="E-posta" icon={Mail} value={email} onChange={setEmail} error={/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? undefined : 'Geçerli bir e-posta girin'} />
@@ -160,6 +146,8 @@ export function ComponentsPage() {
         </Drawer>
         <Alert open={alert} onClose={() => setAlert(false)} destructive title="Silinsin mi?" message="Bu öğe kalıcı olarak silinecek." confirmLabel="Sil" onConfirm={() => toast({ title: 'Silindi', tone: 'danger' })} />
       </Demo>
+
+      <MoreDemos />
 
       <Demo id="charts" title="Grafikler" desc="SVG ile, bağımlılıksız: istatistik kartı, çizgi, sütun ve halka. İmleçle değer balonu.">
         <div className="grid gap-4 sm:grid-cols-2"><StatTile icon={Heart} tone="pink" label="Beğeni" value="8.412" delta={12} trend={[3, 4, 3, 5, 6, 5, 7, 8]} /><StatTile icon={Inbox} tone="indigo" label="Gelen kutusu" value="23" delta={-4} trend={[9, 8, 8, 7, 6, 7, 5, 4]} /></div>

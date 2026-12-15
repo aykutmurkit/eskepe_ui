@@ -1,13 +1,14 @@
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Bell, LogOut, PanelLeft, Search, Settings, UserRound } from 'lucide-react';
+import { CircleHelp, Lightbulb, LogOut, PanelLeft, Search, Settings, UserRound } from 'lucide-react';
 import { useMediaQuery } from '@/lib/theme';
 import { cn } from '@/lib/cn';
 import { Avatar, IconButton, Menu, Spinner } from '@/components/ui';
 import { Sidebar } from './Sidebar';
 import { AccentPicker } from './AccentPicker';
 import { CommandPalette, useCommandPalette } from './CommandPalette';
-import { notifications } from '@/data/mock';
+import { HelpPanel, WhatsNewPanel, type PanelKey } from './RightPanel';
+import { NotificationsPopover } from './NotificationsPopover';
 
 export { BrandMark } from './BrandMark';
 
@@ -22,8 +23,12 @@ export function Shell() {
   const [hidden, setHidden] = useState(() => localStorage.getItem('esk.sidebar.hidden') === '1');
   const loc = useLocation();
   const nav = useNavigate();
-  const unread = notifications.filter((n) => !n.read).length;
   const showSidebar = wide && !hidden;
+  // Sağ panel: 1280px ve üstünde içeriği iter, altında üstüne açılır.
+  const docked = useMediaQuery('(min-width: 1280px)');
+  const [panel, setPanel] = useState<PanelKey | null>(null);
+  const togglePanel = (k: PanelKey) => setPanel((p) => (p === k ? null : k));
+  const closePanel = useCallback(() => setPanel(null), []);
 
   useEffect(() => { window.scrollTo({ top: 0 }); setDrawer(false); }, [loc.pathname]);
   useEffect(() => localStorage.setItem('esk.sidebar.hidden', hidden ? '1' : '0'), [hidden]);
@@ -53,8 +58,10 @@ export function Shell() {
               <kbd className="rounded-xs border border-separator px-1.5 font-mono text-[11px] leading-[18px] text-label-tertiary max-md:hidden">Ctrl K</kbd>
             </button>
             <div className="flex-1" />
+            <IconButton icon={Lightbulb} label="Yenilikler" variant={panel === 'whatsnew' ? 'filled' : 'plain'} aria-pressed={panel === 'whatsnew'} onClick={() => togglePanel('whatsnew')} />
+            <IconButton icon={CircleHelp} label="Yardım ve destek" variant={panel === 'help' ? 'filled' : 'plain'} aria-pressed={panel === 'help'} onClick={() => togglePanel('help')} />
             <AccentPicker />
-            <IconButton icon={Bell} label="Bildirimler" variant="plain" badge={unread > 0} onClick={() => nav('/notifications')} />
+            <NotificationsPopover />
             <div className="mx-1.5 h-5 w-px bg-separator" />
             <Menu
               trigger={(p) => (
@@ -72,6 +79,7 @@ export function Shell() {
           </div>
         </header>
 
+        <div className={cn('transition-[padding] duration-200 ease-spring', docked && panel && 'pr-[380px]')}>
         <main className="mx-auto max-w-[1440px] px-4 pt-6 pb-12 sm:px-6">
           <Suspense fallback={<div className="grid h-64 place-items-center text-label-secondary"><Spinner size={28} /></div>}>
             <div key={loc.pathname} className="animate-fade-in">
@@ -79,7 +87,11 @@ export function Shell() {
             </div>
           </Suspense>
         </main>
+        </div>
       </div>
+
+      <HelpPanel open={panel === 'help'} docked={docked} onClose={closePanel} />
+      <WhatsNewPanel open={panel === 'whatsnew'} docked={docked} onClose={closePanel} />
 
       {!wide && drawer && (
         <div className="fixed inset-0 z-[80]" role="dialog" aria-modal="true" aria-label="Kenar çubuğu">

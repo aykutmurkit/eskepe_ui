@@ -1,6 +1,7 @@
 import {
-  Activity, BarChart3, Bell, Boxes, Bug, ClipboardList, Component, FileX, KeyRound, LayoutDashboard, Lock, LogIn, Palette, ServerCrash, Settings,
-  UserX, Users, UserRound, type LucideIcon,
+  Activity, AppWindow, BarChart3, Bell, BellRing, Boxes, Bug, CalendarDays, ChartPie, ClipboardList, Component, Database, FileX, FormInput, Inbox, KanbanSquare,
+  KeyRound, LayoutDashboard, List, ListChecks, ListCollapse, Lock, LogIn, MessageSquare, MousePointerClick, Navigation, Palette, ServerCrash, Settings,
+  SlidersHorizontal, SquareMousePointer, Tag, TextCursorInput, ToggleRight, UserCog, UserX, Users, UserRound, type LucideIcon,
 } from 'lucide-react';
 
 /** Tıklanınca sayfaya giden menü satırı. */
@@ -11,6 +12,29 @@ export type NavItem = NavLeaf | NavParent;
 export type NavGroup = { key: string; title: string; items: NavItem[] };
 
 export const isParent = (i: NavItem): i is NavParent => 'children' in i;
+
+/** Bileşenler sayfasının bölümleri — sayfadaki sırayla. Hem üstteki bölüm çubuğu hem sol menü bunu kullanır. */
+export const componentSections: { id: string; title: string; icon: LucideIcon }[] = [
+  { id: 'buttons', title: 'Düğmeler', icon: MousePointerClick },
+  { id: 'inputs', title: 'Form', icon: TextCursorInput },
+  { id: 'selection', title: 'Seçim', icon: ToggleRight },
+  { id: 'badges', title: 'Rozet ve avatar', icon: Tag },
+  { id: 'lists', title: 'Liste', icon: List },
+  { id: 'feedback', title: 'Geri bildirim', icon: MessageSquare },
+  { id: 'overlays', title: 'Pencereler', icon: AppWindow },
+  { id: 'navigation', title: 'Gezinme', icon: Navigation },
+  { id: 'steps', title: 'Adımlar', icon: ListChecks },
+  { id: 'notify', title: 'Bildirimler', icon: BellRing },
+  { id: 'advanced', title: 'Gelişmiş form', icon: FormInput },
+  { id: 'dates', title: 'Tarih', icon: CalendarDays },
+  { id: 'choices', title: 'Seçenekler', icon: SlidersHorizontal },
+  { id: 'popovers', title: 'Açılır kutular', icon: SquareMousePointer },
+  { id: 'disclosure', title: 'Akordeon', icon: ListCollapse },
+  { id: 'data', title: 'Veri', icon: Database },
+  { id: 'kanban', title: 'Kanban', icon: KanbanSquare },
+  { id: 'charts', title: 'Grafikler', icon: ChartPie },
+  { id: 'empty', title: 'Boş durum', icon: Inbox },
+];
 
 export const navTree: NavGroup[] = [
   {
@@ -23,6 +47,7 @@ export const navTree: NavGroup[] = [
   {
     key: 'manage', title: 'Yönetim', items: [
       { to: '/orders', title: 'Siparişler', icon: ClipboardList, description: 'Arama, durum filtresi, toplu işlem, ayrıntı paneli.', badge: 6 },
+      { to: '/tasks', title: 'Görevler', icon: KanbanSquare, description: 'Sürükle-bırak kanban panosu.' },
       { to: '/products', title: 'Ürünler', icon: Boxes, description: 'Katalog, stok durumu, fiyat ve satış.' },
       { to: '/users', title: 'Kullanıcılar', icon: Users, description: 'Üye listesi, roller, davet ve askıya alma.' },
       { to: '/roles', title: 'Roller ve yetkiler', icon: KeyRound, description: 'Kaynak-eylem izin tablosu.' },
@@ -32,12 +57,16 @@ export const navTree: NavGroup[] = [
   {
     key: 'account', title: 'Hesap', items: [
       { to: '/profile', title: 'Profil', icon: UserRound, description: 'Kişisel bilgiler, güvenlik ve oturumlar.' },
+      { to: '/account', title: 'Hesap ayarları', icon: UserCog, description: 'v2: profil, oturumlar, API anahtarları, bildirimler, plan.' },
       { to: '/settings', title: 'Ayarlar', icon: Settings, description: 'Görünüm, bildirimler, mağaza ve entegrasyonlar.' },
     ],
   },
   {
     key: 'kit', title: 'Kitchen Sink', items: [
-      { to: '/components', title: 'Bileşenler', icon: Component, description: 'Düğme, form, liste, rozet, grafik, pencere … tüm bileşenler.' },
+      {
+        key: 'components', title: 'Bileşenler', icon: Component,
+        children: componentSections.map((c) => ({ to: `/components#${c.id}`, title: c.title, icon: c.icon, description: `Bileşenler · ${c.title}` })),
+      },
       { to: '/foundations', title: 'Temeller', icon: Palette, description: 'Renk, tipografi, köşe ve materyal tokenları.' },
       { to: '/login', title: 'Giriş ekranı', icon: LogIn, description: 'Cam kartlı oturum açma sayfası.' },
       {

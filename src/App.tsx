@@ -11,10 +11,12 @@ const page = <K extends string>(load: () => Promise<Record<K, React.ComponentTyp
 const AnalyticsPage = page(() => import('@/pages/AnalyticsPage'), 'AnalyticsPage');
 const MonitoringPage = page(() => import('@/pages/MonitoringPage'), 'MonitoringPage');
 const OrdersPage = page(() => import('@/pages/OrdersPage'), 'OrdersPage');
+const TasksPage = page(() => import('@/pages/TasksPage'), 'TasksPage');
 const ProductsPage = page(() => import('@/pages/ProductsPage'), 'ProductsPage');
 const UsersPage = page(() => import('@/pages/UsersPage'), 'UsersPage');
 const RolesPage = page(() => import('@/pages/RolesPage'), 'RolesPage');
 const NotificationsPage = page(() => import('@/pages/NotificationsPage'), 'NotificationsPage');
+const AccountPage = page(() => import('@/pages/AccountPage'), 'AccountPage');
 const ProfilePage = page(() => import('@/pages/ProfilePage'), 'ProfilePage');
 const SettingsPage = page(() => import('@/pages/SettingsPage'), 'SettingsPage');
 const ComponentsPage = page(() => import('@/pages/ComponentsPage'), 'ComponentsPage');
@@ -37,11 +39,13 @@ export function App() {
               <Route path="analytics" element={<AnalyticsPage />} />
               <Route path="monitoring" element={<MonitoringPage />} />
               <Route path="orders" element={<OrdersPage />} />
+              <Route path="tasks" element={<TasksPage />} />
               <Route path="products" element={<ProductsPage />} />
               <Route path="users" element={<UsersPage />} />
               <Route path="roles" element={<RolesPage />} />
               <Route path="notifications" element={<NotificationsPage />} />
               <Route path="profile" element={<ProfilePage />} />
+              <Route path="account" element={<AccountPage />} />
               <Route path="settings" element={<SettingsPage />} />
               <Route path="components" element={<ComponentsPage />} />
               <Route path="foundations" element={<FoundationsPage />} />
