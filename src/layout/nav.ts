@@ -1,6 +1,6 @@
 import {
   Activity, AppWindow, BarChart3, Bell, BellRing, Boxes, Bug, CalendarDays, ChartPie, ClipboardList, Component, Database, FileX, FormInput, Inbox, KanbanSquare,
-  KeyRound, LayoutDashboard, Map as MapIcon, List, ListChecks, ListCollapse, Lock, LogIn, MessageSquare, MousePointerClick, Navigation, Palette, ServerCrash, Settings,
+  KeyRound, LayoutDashboard, Map as MapIcon, MapPinned, List, ListChecks, ListCollapse, Lock, LogIn, MessageSquare, MousePointerClick, Navigation, Palette, ServerCrash, Settings,
   SlidersHorizontal, SquareMousePointer, Tag, TextCursorInput, ToggleRight, UserCog, UserX, Users, UserRound, type LucideIcon,
 } from 'lucide-react';
 
@@ -43,6 +43,7 @@ export const navTree: NavGroup[] = [
       { to: '/', title: 'Gösterge paneli', icon: LayoutDashboard, description: 'Gelir, sipariş, ziyaretçi ve son etkinlik özeti.' },
       { to: '/analytics', title: 'Analitik', icon: BarChart3, description: 'Trafik, dönüşüm, kanal ve kaynak grafikleri.' },
       { to: '/monitoring', title: 'Sistem durumu', icon: Activity, description: 'Sunucu ölçerleri, gecikme ve çalışma süresi.' },
+      { to: '/map', title: 'Gelişmiş harita', icon: MapPinned, description: 'Tam ekran canlı filo haritası; ikon menüsü, paneller ve araç detayı.' },
       { to: '/locations', title: 'Mağazalar ve depolar', icon: MapIcon, description: 'Konum listesi ve eşzamanlı 3B harita (OpenFreeMap).' },
     ],
   },

@@ -16,12 +16,16 @@ export { BrandMark } from './BrandMark';
  * SaaS düzeni: solda pencere kenarına yapışık, sağında 1px çizgi olan düz kenar çubuğu;
  * sağda alt çizgili düz araç çubuğu ve içerik. Dar ekranda kenar çubuğu soldan açılır.
  */
+/** Kenar boşluğu olmadan tüm alanı kaplayan sayfalar. */
+const FULL_BLEED = ['/map'];
+
 export function Shell() {
   const wide = useMediaQuery('(min-width: 1024px)');
   const palette = useCommandPalette();
   const [drawer, setDrawer] = useState(false);
   const [hidden, setHidden] = useState(() => localStorage.getItem('esk.sidebar.hidden') === '1');
   const loc = useLocation();
+  const fullBleed = FULL_BLEED.includes(loc.pathname);
   const nav = useNavigate();
   const showSidebar = wide && !hidden;
   // Sağ panel: 1280px ve üstünde içeriği iter, altında üstüne açılır.
@@ -80,9 +84,10 @@ export function Shell() {
         </header>
 
         <div className={cn('transition-[padding] duration-200 ease-spring', docked && panel && 'pr-[380px]')}>
-        <main className="mx-auto max-w-[1440px] px-4 pt-6 pb-12 sm:px-6">
+        {/* Tam ekran sayfalar (ör. gelişmiş harita) kenar boşluğu olmadan araç çubuğunun altını doldurur. */}
+        <main className={fullBleed ? 'h-[calc(100dvh-3.5rem)] overflow-hidden' : 'mx-auto max-w-[1440px] px-4 pt-6 pb-12 sm:px-6'}>
           <Suspense fallback={<div className="grid h-64 place-items-center text-label-secondary"><Spinner size={28} /></div>}>
-            <div key={loc.pathname} className="animate-fade-in">
+            <div key={loc.pathname} className={cn('animate-fade-in', fullBleed && 'h-full')}>
               <Outlet />
             </div>
           </Suspense>

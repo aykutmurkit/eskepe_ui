@@ -44,7 +44,7 @@ export function LocationsPage() {
   const list = useMemo(() => locations.filter((l) =>
     (kind === 'all' || l.kind === kind) && `${l.name} ${l.district} ${l.city}`.toLocaleLowerCase('tr').includes(q.toLocaleLowerCase('tr'))), [kind, q]);
 
-  const markers: MapMarker[] = list.map((l) => ({
+  const markers = useMemo<MapMarker[]>(() => list.map((l) => ({
     id: l.id, lng: l.lng, lat: l.lat, title: l.name, tone: stateMeta[l.state].tone, pulse: l.state === 'busy',
     subtitle: `${kindMeta[l.kind].label} · ${l.district}, ${l.city}`, badge: stateMeta[l.state].label,
     body: (
@@ -54,7 +54,7 @@ export function LocationsPage() {
         <div><p className="text-subheadline font-semibold tabular-nums">{l.staff}</p><p className="text-caption2 text-label-tertiary">Personel</p></div>
       </div>
     ),
-  }));
+  })), [list]);
 
   const count = (k: Kind) => locations.filter((l) => l.kind === k).length;
 

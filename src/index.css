@@ -221,6 +221,7 @@
   --animate-pop-in: pop-in 260ms var(--ease-spring);
   --animate-slide-up: slide-up 320ms var(--ease-spring);
   --animate-slide-in-left: slide-in-left 320ms var(--ease-spring);
+  --animate-slide-in-right: slide-in-right 280ms var(--ease-spring);
   --animate-toast-in: toast-in 320ms var(--ease-spring);
 }
 

@@ -11,6 +11,7 @@ const page = <K extends string>(load: () => Promise<Record<K, React.ComponentTyp
 const AnalyticsPage = page(() => import('@/pages/AnalyticsPage'), 'AnalyticsPage');
 const MonitoringPage = page(() => import('@/pages/MonitoringPage'), 'MonitoringPage');
 const OrdersPage = page(() => import('@/pages/OrdersPage'), 'OrdersPage');
+const MapPage = page(() => import('@/pages/MapPage'), 'MapPage');
 const LocationsPage = page(() => import('@/pages/LocationsPage'), 'LocationsPage');
 const TasksPage = page(() => import('@/pages/TasksPage'), 'TasksPage');
 const ProductsPage = page(() => import('@/pages/ProductsPage'), 'ProductsPage');
@@ -40,6 +41,7 @@ export function App() {
               <Route path="analytics" element={<AnalyticsPage />} />
               <Route path="monitoring" element={<MonitoringPage />} />
               <Route path="locations" element={<LocationsPage />} />
+              <Route path="map" element={<MapPage />} />
               <Route path="orders" element={<OrdersPage />} />
               <Route path="tasks" element={<TasksPage />} />
               <Route path="products" element={<ProductsPage />} />

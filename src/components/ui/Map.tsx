@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import type { Map as MLMap } from 'maplibre-gl';
-import { Box, Compass, Globe, LocateFixed, MapPin, Minus, Plus, TriangleAlert, X } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import type { GeoJSONSource, Map as MLMap } from 'maplibre-gl';
+import { Box, Compass, Globe, LocateFixed, MapPin, Minus, Plus, TriangleAlert, X, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { useTheme } from '@/lib/theme';
 
@@ -16,7 +16,18 @@ export type MapMarker = {
   body?: ReactNode;
   /** İşaretçinin içinde gösterilecek kısa etiket (ör. fiyat). Verilmezse nokta çizilir. */
   label?: string;
+  /** Verilirse nokta yerine ton renginde, içinde bu ikon olan yuvarlak çizilir (ör. araç). */
+  icon?: LucideIcon;
+  /** Gidiş yönü (derece, 0 = kuzey, saat yönünde). Verilirse dairenin kenarında yön oku çizilir. */
+  heading?: number;
 };
+/**
+ * H3 (Uber) altıgen yoğunluk katmanı: noktalar verilen çözünürlükteki peteklere toplanır.
+ * Çözünürlük 7 ≈ 5 km², 8 ≈ 0,7 km², 9 ≈ 0,1 km² petek.
+ */
+export type MapDensity = { points: [number, number, number?][]; resolution: number; extrude?: boolean; unit?: string };
+/** Haritada çizilecek rota. `done` kısmı düz, kalan kısım kesikli çizilir. */
+export type MapRoute = { id: string; coords: [number, number][]; done?: [number, number][]; color?: string };
 export type MapCamera = { lng: number; lat: number; zoom: number; pitch?: number; bearing?: number };
 export type MapPreset = MapCamera & { label: string };
 
@@ -26,6 +37,10 @@ const toneCls: Record<MapTone, { dot: string; ring: string; pill: string; soft: 
   warning: { dot: 'bg-warning', ring: 'bg-warning/40', pill: 'bg-warning text-white', soft: 'bg-warning/12 text-warning' },
   danger: { dot: 'bg-danger', ring: 'bg-danger/40', pill: 'bg-danger text-white', soft: 'bg-danger/12 text-danger' },
   gray: { dot: 'bg-label-tertiary', ring: 'bg-label-tertiary/40', pill: 'bg-label text-bg', soft: 'bg-fill-secondary text-label-secondary' },
+};
+
+const arrowCls: Record<MapTone, string> = {
+  accent: 'fill-accent', success: 'fill-success', warning: 'fill-warning', danger: 'fill-danger', gray: 'fill-label-tertiary',
 };
 
 const fmtCoord = (lat: number, lng: number) => `${Math.abs(lat).toFixed(4)}° ${lat >= 0 ? 'K' : 'G'}, ${Math.abs(lng).toFixed(4)}° ${lng >= 0 ? 'D' : 'B'}`;
@@ -50,6 +65,75 @@ function addBuildings(map: MLMap, theme: 'light' | 'dark', visible: boolean) {
   }, firstSymbol);
 }
 
+const ROUTE_SRC = 'esk-routes';
+/** Rotaları tek bir GeoJSON kaynağına yazar; katmanlar yoksa ekler. */
+function syncRoutes(map: MLMap, routes: MapRoute[]) {
+  const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#4F46E5';
+  const features = routes.flatMap((r) => [
+    { type: 'Feature' as const, properties: { kind: 'plan', color: r.color ?? accent }, geometry: { type: 'LineString' as const, coordinates: r.coords } },
+    ...(r.done && r.done.length > 1 ? [{ type: 'Feature' as const, properties: { kind: 'done', color: r.color ?? accent }, geometry: { type: 'LineString' as const, coordinates: r.done } }] : []),
+  ]);
+  const data = { type: 'FeatureCollection' as const, features };
+  const src = map.getSource(ROUTE_SRC) as GeoJSONSource | undefined;
+  if (src) { src.setData(data); return; }
+  map.addSource(ROUTE_SRC, { type: 'geojson', data });
+  const before = map.getStyle().layers?.find((l) => l.type === 'symbol')?.id;
+  map.addLayer({ id: 'esk-routes-plan', type: 'line', source: ROUTE_SRC, filter: ['==', ['get', 'kind'], 'plan'],
+    layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 3, 'line-opacity': 0.55, 'line-dasharray': [1.5, 1.5] } }, before);
+  map.addLayer({ id: 'esk-routes-casing', type: 'line', source: ROUTE_SRC, filter: ['==', ['get', 'kind'], 'done'],
+    layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 7, 'line-opacity': 0.9 } }, before);
+  map.addLayer({ id: 'esk-routes-done', type: 'line', source: ROUTE_SRC, filter: ['==', ['get', 'kind'], 'done'],
+    layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 4 } }, before);
+}
+
+/* Petek renk rampası: az → çok (vurgu tonundan sıcak renklere). */
+const HEX_RAMP = ['#E0E7FF', '#A5B4FC', '#6366F1', '#F59E0B', '#EF4444'];
+type HexGeo = { type: 'FeatureCollection'; features: { type: 'Feature'; properties: { v: number; t: number }; geometry: { type: 'Polygon'; coordinates: [number, number][][] } }[] };
+
+async function buildHex(d: MapDensity): Promise<HexGeo> {
+  const h3 = await import('h3-js');
+  const sum = new Map<string, number>();
+  for (const [lng, lat, w = 1] of d.points) { const c = h3.latLngToCell(lat, lng, d.resolution); sum.set(c, (sum.get(c) ?? 0) + w); }
+  const max = Math.max(1, ...sum.values());
+  return {
+    type: 'FeatureCollection',
+    features: [...sum].map(([c, v]) => ({
+      type: 'Feature', properties: { v: Math.round(v), t: v / max },
+      geometry: { type: 'Polygon', coordinates: [h3.cellToBoundary(c, true) as [number, number][]] },
+    })),
+  };
+}
+
+const HEX_SRC = 'esk-hex';
+function syncHex(map: MLMap, geo: HexGeo | null, extrude: boolean) {
+  const data = geo ?? { type: 'FeatureCollection' as const, features: [] };
+  const src = map.getSource(HEX_SRC) as GeoJSONSource | undefined;
+  const color = ['interpolate', ['linear'], ['get', 't'], 0, HEX_RAMP[0], 0.25, HEX_RAMP[1], 0.5, HEX_RAMP[2], 0.75, HEX_RAMP[3], 1, HEX_RAMP[4]] as unknown as string;
+  if (src) src.setData(data);
+  else {
+    map.addSource(HEX_SRC, { type: 'geojson', data });
+    const before = map.getStyle().layers?.find((l) => l.type === 'symbol')?.id;
+    map.addLayer({ id: 'esk-hex-fill', type: 'fill', source: HEX_SRC, paint: { 'fill-color': color, 'fill-opacity': 0.55 } }, before);
+    map.addLayer({ id: 'esk-hex-line', type: 'line', source: HEX_SRC, paint: { 'line-color': '#ffffff', 'line-width': 0.6, 'line-opacity': 0.5 } }, before);
+    map.addLayer({ id: 'esk-hex-3d', type: 'fill-extrusion', source: HEX_SRC,
+      paint: { 'fill-extrusion-color': color, 'fill-extrusion-height': ['*', ['get', 't'], 2500], 'fill-extrusion-opacity': 0.85 } });
+  }
+  map.setLayoutProperty('esk-hex-fill', 'visibility', extrude ? 'none' : 'visible');
+  map.setLayoutProperty('esk-hex-line', 'visibility', extrude ? 'none' : 'visible');
+  map.setLayoutProperty('esk-hex-3d', 'visibility', extrude ? 'visible' : 'none');
+}
+
+/** Petek katmanının renk göstergesi. */
+export function DensityLegend({ unit = 'sipariş', className, style }: { unit?: string; className?: string; style?: CSSProperties }) {
+  return (
+    <div style={style} className={cn('w-56 rounded-md border border-separator bg-bg-grouped-secondary/95 p-2.5 shadow-sm backdrop-blur-sm', className)}>
+      <div className="mb-1.5 flex justify-between text-caption1 font-medium"><span>Yoğunluk · H3</span><span className="text-label-tertiary">{unit}</span></div>
+      <div className="h-1.5 rounded-full" style={{ background: `linear-gradient(90deg, ${HEX_RAMP.join(',')})` }} />
+      <div className="mt-1 flex justify-between text-caption2 text-label-tertiary"><span>Az</span><span>Çok</span></div>
+    </div>
+  );
+}
+
 function CtrlBtn({ label, active, onClick, children }: { label: string; active?: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button type="button" aria-label={label} title={label} aria-pressed={active} onClick={onClick}
@@ -65,13 +149,29 @@ function CtrlBtn({ label, active, onClick, children }: { label: string; active?:
  * pusula, açık/koyu tema uyumu, nabız atan işaretçiler ve seçilince açılan kart.
  * maplibre-gl yalnızca harita ekrana geldiğinde yüklenir.
  */
+/* Sabit boş diziler: varsayılan `[]` her çizimde yeni dizi olur ve etkileri sonsuz döngüye sokar. */
+const NO_MARKERS: MapMarker[] = [];
+const NO_ROUTES: MapRoute[] = [];
+
 export function GeoMap({
-  initial, markers = [], selected, onSelect, presets, height = 420, buildings = true, globe: globeInit = false, className, flyZoom,
+  initial, markers = NO_MARKERS, selected, onSelect, presets, height = 420, buildings = true, globe: globeInit = false, className, flyZoom,
+  routes = NO_ROUTES, popup = true, bare = false, flyOffset = [0, 60], insetRight = 0, density = null,
 }: {
   initial: MapCamera; markers?: MapMarker[]; selected?: string | null; onSelect?: (id: string | null) => void;
   presets?: MapPreset[]; height?: number | string; buildings?: boolean; globe?: boolean; className?: string;
   /** Seçilen işaretçiye uçarken kullanılacak yakınlık; verilmezse mevcut yakınlık korunur. */
   flyZoom?: number;
+  routes?: MapRoute[];
+  /** false: seçilince harita üstünde kart açılmaz (detay dışarıda gösterilir). */
+  popup?: boolean;
+  /** Kenarlık ve köşe yuvarlaması olmadan, kapsayıcıyı doldurur. */
+  bare?: boolean;
+  /** Seçilen işaretçiye uçarken merkez kaydırması (px). Sağda panel varsa negatif x verin. */
+  flyOffset?: [number, number];
+  /** Sağ kenarı bir panel kaplıyorsa kontroller ve atıf bu kadar (px) içeri alınır. */
+  insetRight?: number;
+  /** H3 petek yoğunluk katmanı; null ise gizli. */
+  density?: MapDensity | null;
 }) {
   const { resolved } = useTheme();
   const box = useRef<HTMLDivElement>(null);
@@ -83,8 +183,10 @@ export function GeoMap({
   const [is3d, setIs3d] = useState(buildings && (initial.pitch ?? 0) > 0);
   const [isGlobe, setIsGlobe] = useState(globeInit);
   const [preset, setPreset] = useState(presets?.[0]?.label);
-  const opts = useRef({ is3d, isGlobe, theme: resolved, markers, onSelect });
-  opts.current = { is3d, isGlobe, theme: resolved, markers, onSelect };
+  const [hexGeo, setHexGeo] = useState<HexGeo | null>(null);
+  const [hexHover, setHexHover] = useState<{ x: number; y: number; v: number } | null>(null);
+  const opts = useRef({ is3d, isGlobe, theme: resolved, markers, onSelect, routes, flyZoom, flyOffset, hexGeo, extrude: !!density?.extrude });
+  opts.current = { is3d, isGlobe, theme: resolved, markers, onSelect, routes, flyZoom, flyOffset, hexGeo, extrude: !!density?.extrude };
 
   const project = useCallback(() => {
     const map = mapRef.current;
@@ -120,10 +222,16 @@ export function GeoMap({
         const o = opts.current;
         if (buildings) addBuildings(m, o.theme, o.is3d);
         m.setProjection({ type: o.isGlobe ? 'globe' : 'mercator' });
+        syncRoutes(m, o.routes);
+        syncHex(m, o.hexGeo, o.extrude);
         setReady(true);
         project();
       });
       m.on('move', project);
+      for (const id of ['esk-hex-fill', 'esk-hex-3d']) {
+        m.on('mousemove', id, (e) => { const v = e.features?.[0]?.properties?.v; if (v != null) setHexHover({ x: e.point.x, y: e.point.y, v: Number(v) }); });
+        m.on('mouseleave', id, () => setHexHover(null));
+      }
       m.on('resize', project);
       m.on('click', () => opts.current.onSelect?.(null));
       m.on('error', (e) => { if (String(e.error?.message ?? '').includes('Failed to fetch')) setFailed('Harita karoları yüklenemedi. Bağlantınızı kontrol edin.'); });
@@ -141,13 +249,27 @@ export function GeoMap({
   }, [resolved]);
 
   useEffect(() => { project(); }, [markers, project]);
+  useEffect(() => { if (ready && mapRef.current?.isStyleLoaded()) syncRoutes(mapRef.current, routes); }, [routes, ready]);
 
-  /* Seçilen işaretçiye uç. */
+  /* Yoğunluk: noktaları H3 peteklerine topla (h3-js yalnızca gerekince yüklenir). */
   useEffect(() => {
-    const map = mapRef.current, m = markers.find((x) => x.id === selected);
+    let alive = true;
+    if (!density) { setHexGeo(null); return; }
+    buildHex(density).then((g) => alive && setHexGeo(g));
+    return () => { alive = false; };
+  }, [density]);
+  useEffect(() => {
+    if (ready && mapRef.current?.isStyleLoaded()) syncHex(mapRef.current, hexGeo, !!density?.extrude);
+    if (!hexGeo) setHexHover(null);
+  }, [hexGeo, density?.extrude, ready]);
+
+  /* Seçilen işaretçiye uç (işaretçiler canlı hareket etse de yalnızca seçim değişince). */
+  useEffect(() => {
+    const map = mapRef.current, o = opts.current, m = o.markers.find((x) => x.id === selected);
     if (!map || !m) return;
-    map.flyTo({ center: [m.lng, m.lat], zoom: flyZoom ?? Math.max(map.getZoom(), 12), offset: [0, 60], duration: 1100, essential: true });
-  }, [selected, markers, flyZoom, ready]);
+    map.resize(); // yan panel açılıp kapanınca kapsayıcı boyutu değişmiş olabilir
+    map.flyTo({ center: [m.lng, m.lat], zoom: o.flyZoom ?? Math.max(map.getZoom(), 12), offset: o.flyOffset, duration: 1100, essential: true });
+  }, [selected, ready]);
 
   const toggle3d = () => {
     const map = mapRef.current; if (!map) return;
@@ -185,7 +307,7 @@ export function GeoMap({
         </div>
       )}
 
-      <div className="relative isolate overflow-hidden rounded-lg border border-separator bg-bg-grouped" style={{ height }}>
+      <div className={cn('relative isolate overflow-hidden bg-bg-grouped', !bare && 'rounded-lg border border-separator')} style={{ height }}>
         {/* maplibre-gl.css kapsayıcıya position: relative verir; satır içi stil onu ezer. */}
         <div ref={box} style={{ position: 'absolute', inset: 0 }} />
 
@@ -204,9 +326,33 @@ export function GeoMap({
           return (
             <button key={m.id} type="button" aria-label={m.title} aria-pressed={active}
               onClick={(e) => { e.stopPropagation(); onSelect?.(active ? null : m.id); }}
-              className={cn('absolute top-0 left-0 grid place-items-center', active ? 'z-20' : 'z-10')}
+              className={cn('group absolute top-0 left-0 grid place-items-center hover:z-30', active ? 'z-20' : 'z-10')}
               style={{ transform: `translate(${p.x}px, ${p.y}px) translate(-50%, -50%)` }}>
-              {m.label ? (
+              {/* Üstüne gelince ad ipucu (seçiliyken kart/panel zaten gösterir) */}
+              {!active && !m.label && (
+                <span className="pointer-events-none absolute bottom-full left-1/2 mb-2 -translate-x-1/2 rounded-md bg-label px-2 py-1 text-caption1 font-medium whitespace-nowrap text-bg opacity-0 shadow-md transition-opacity duration-150 group-hover:opacity-100">
+                  {m.title}{m.subtitle && <span className="ml-1.5 font-normal opacity-70">{m.subtitle}</span>}
+                </span>
+              )}
+              {m.icon ? (
+                <span className="relative grid size-8 place-items-center">
+                  {(m.pulse || active) && <span className={cn('absolute inset-0 animate-ping rounded-full', t.ring)} />}
+                  {m.heading != null && (
+                    // Yön oku: dairenin dışında, haritanın dönüşü düşülerek ekrana göre çevrilir.
+                    // SVG: dairenin halkasıyla aynı beyaz (koyu temada panel rengi) çerçeveyi alabilsin diye.
+                    <span aria-hidden className={cn('pointer-events-none absolute transition-[transform,inset] duration-700 ease-out', active ? '-inset-3.5' : '-inset-2')}
+                      style={{ transform: `rotate(${m.heading - cam.bearing}deg)` }}>
+                      <svg viewBox="0 0 14 10" className="absolute top-0 left-1/2 h-2.5 w-3.5 -translate-x-1/2 overflow-visible drop-shadow-sm">
+                        <path d="M7 1 L13 9 L1 9 Z" strokeWidth={2} strokeLinejoin="round"
+                          className={cn('stroke-white', arrowCls[m.tone ?? 'accent'])} />
+                      </svg>
+                    </span>
+                  )}
+                  <span className={cn('relative grid size-7 place-items-center rounded-full text-white shadow-md ring-2 ring-white transition-transform', t.dot, active && 'scale-125')}>
+                    <m.icon className="size-3.5" strokeWidth={2} />
+                  </span>
+                </span>
+              ) : m.label ? (
                 <span className={cn('rounded-md px-2 py-0.5 text-caption1 font-semibold whitespace-nowrap shadow-md ring-2 ring-bg-grouped-secondary transition-transform tabular-nums',
                   active ? cn(t.pill, 'scale-110') : 'bg-bg-grouped-secondary text-label hover:scale-105')}>{m.label}</span>
               ) : (
@@ -220,7 +366,7 @@ export function GeoMap({
         })}
 
         {/* Seçili işaretçinin kartı */}
-        {ready && sel && pts[sel.id] && (
+        {popup && ready && sel && pts[sel.id] && (
           <div className="pointer-events-none absolute top-0 left-0 z-30"
             style={{ transform: `translate(${pts[sel.id]!.x}px, ${pts[sel.id]!.y}px) ${below ? `translate(-50%, ${sel.label ? 18 : 14}px)` : `translate(-50%, calc(-100% - ${sel.label ? 18 : 14}px))`}` }}>
             <div className="glass pointer-events-auto relative w-60 animate-pop-in rounded-lg p-3">
@@ -237,9 +383,17 @@ export function GeoMap({
           </div>
         )}
 
+        {/* Petek ipucu */}
+        {hexHover && (
+          <div className="pointer-events-none absolute top-0 left-0 z-30 rounded-md bg-label px-2 py-1 text-caption1 font-medium whitespace-nowrap text-bg shadow-md tabular-nums"
+            style={{ transform: `translate(${hexHover.x}px, ${hexHover.y}px) translate(-50%, calc(-100% - 10px))` }}>
+            {hexHover.v.toLocaleString('tr-TR')} {density?.unit ?? 'sipariş'}
+          </div>
+        )}
+
         {/* Kontroller */}
         {ready && (
-          <div className="absolute top-3 right-3 z-30 flex flex-col gap-2">
+          <div className="absolute top-3 z-30 flex flex-col gap-2 transition-[right] duration-200" style={{ right: 12 + insetRight }}>
             <div className="flex flex-col overflow-hidden rounded-md border border-separator bg-bg-grouped-secondary shadow-sm">
               <CtrlBtn label="Yakınlaştır" onClick={() => mapRef.current?.zoomIn()}><Plus className="size-4" strokeWidth={1.75} /></CtrlBtn>
               <CtrlBtn label="Uzaklaştır" onClick={() => mapRef.current?.zoomOut()}><Minus className="size-4" strokeWidth={1.75} /></CtrlBtn>
@@ -264,7 +418,7 @@ export function GeoMap({
               <span className="text-label-quaternary">·</span><span className="tabular-nums">z{cam.zoom.toFixed(1)}</span>
               {cam.pitch > 1 && <><span className="text-label-quaternary">·</span><span className="text-accent tabular-nums">3B {Math.round(cam.pitch)}°</span></>}
             </div>
-            <div className="absolute right-3 bottom-3 z-30 rounded-xs bg-bg-grouped-secondary/80 px-1.5 py-0.5 text-caption2 text-label-secondary backdrop-blur-sm">
+            <div style={{ right: 12 + insetRight }} className="absolute bottom-3 z-30 rounded-xs transition-[right] duration-200 bg-bg-grouped-secondary/80 px-1.5 py-0.5 text-caption2 text-label-secondary backdrop-blur-sm">
               <a href="https://openfreemap.org" target="_blank" rel="noreferrer" className="hover:text-label">OpenFreeMap</a>{' '}
               <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="hover:text-label">© OpenStreetMap</a>
             </div>

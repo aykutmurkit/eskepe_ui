@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   AlignCenter, AlignLeft, AlignRight, Bold, Building2, Copy, CreditCard, Download, Italic, Layers, Package, Pencil, Rocket, Share, Trash2, Truck, Underline, User, Wallet,
 } from 'lucide-react';
 import {
   Accordion, Avatar, Breadcrumb, Button, ButtonGroup, Calendar, Card, CodeBlock, ColorPicker, Combobox, ContextMenu, CopyField, DatePicker, DescriptionList,
   FileDrop, GroupButton, HoverCard, InputGroup, Kanban, Kbd, NumberInput, OtpInput, Pagination, PasswordInput, Popover, RadioGroup, Rating, Separator, Status,
-  StepLoader, Steps, Tabs, TimePicker, DateTimePicker, RangeSlider, TreeView, PhoneInput, GeoMap, type TreeNode, type MapMarker, type MapPreset, TagsInput, TextField, Timeline, ToggleGroup, Tooltip, UptimeBar, Badge, type DateRange, type KanbanCard, type StatusKind, type UploadFile,
+  StepLoader, Steps, Tabs, TimePicker, DateTimePicker, RangeSlider, TreeView, PhoneInput, GeoMap, DensityLegend, Segmented, type TreeNode, type MapMarker, type MapPreset, type MapDensity, TagsInput, TextField, Timeline, ToggleGroup, Tooltip, UptimeBar, Badge, type DateRange, type KanbanCard, type StatusKind, type UploadFile,
 } from '@/components/ui';
 import { useToast } from '@/lib/toast';
 import { cn } from '@/lib/cn';
@@ -62,6 +62,14 @@ const istanbulMarkers: MapMarker[] = [
   { id: 'k', lng: 29.0261, lat: 40.9862, title: 'Moda Teslim Noktası', subtitle: 'Kadıköy', label: '₺18K', badge: 'Bugün' },
 ];
 
+/** Demo: İstanbul'da sıcak noktalar çevresinde 2.400 sipariş noktası (deterministik). */
+const densityPoints: [number, number][] = (() => {
+  let seed = 11; const r = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const g = () => Math.sqrt(-2 * Math.log(r() || 1e-9)) * Math.cos(2 * Math.PI * r());
+  const hot: [number, number, number][] = [[28.98, 41.04, 1], [29.03, 40.99, 0.8], [29.01, 41.08, 0.7], [28.87, 40.99, 0.5], [29.12, 40.99, 0.6], [28.82, 41.05, 0.4], [29.19, 40.89, 0.35]];
+  return Array.from({ length: 2400 }, () => { const h = hot[Math.floor(r() * hot.length)]!; const s = 0.035 / h[2]!; return [h[0] + g() * s * 0.5, h[1] + g() * s * 0.35] as [number, number]; });
+})();
+
 const uptime: StatusKind[] = Array.from({ length: 60 }, (_, i) => (i === 17 ? 'down' : i === 41 || i === 42 ? 'degraded' : i === 52 ? 'maintenance' : 'online'));
 
 export function MoreDemos() {
@@ -90,6 +98,8 @@ export function MoreDemos() {
   const [phone, setPhone] = useState({ country: 'TR', number: '5321234567' });
   const [region, setRegion] = useState<string | null>('fra');
   const [spot, setSpot] = useState<string | null>(null);
+  const [hexRes, setHexRes] = useState<'7' | '8' | '9'>('8');
+  const density = useMemo<MapDensity>(() => ({ points: densityPoints, resolution: Number(hexRes), extrude: true, unit: 'sipariş' }), [hexRes]);
   const [color, setColor] = useState('#4f46e5');
   const [files, setFiles] = useState<UploadFile[]>([{ name: 'fatura-aralik.pdf', size: 248000, progress: 100 }]);
   const [plan, setPlan] = useState<'starter' | 'pro' | 'team'>('pro');
@@ -356,6 +366,20 @@ export function MoreDemos() {
             <p className="text-subheadline font-semibold">İstanbul · 3B binalar</p>
             <p className="mb-3 text-footnote text-label-secondary">Eğimli kamera ve bina ekstrüzyonu; işaretçiler bugünkü ciroyu gösteriyor.</p>
             <GeoMap initial={istanbulPresets[0]!} presets={istanbulPresets} markers={istanbulMarkers} selected={spot} onSelect={setSpot} height={380} />
+          </Card>
+          <Card className="2xl:col-span-2">
+            <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <p className="text-subheadline font-semibold">Sipariş yoğunluğu · H3 petekleri</p>
+                <p className="text-footnote text-label-secondary">Uber H3 ile {densityPoints.length.toLocaleString('tr-TR')} sipariş altıgenlere toplanır; yükseklik ve renk yoğunluğu gösterir. Peteğin üstüne gelin.</p>
+              </div>
+              <Segmented size="sm" label="Petek boyutu" value={hexRes} onChange={setHexRes}
+                options={[{ value: '7', label: '≈5 km²' }, { value: '8', label: '≈0,7 km²' }, { value: '9', label: '≈0,1 km²' }]} />
+            </div>
+            <div className="relative">
+              <GeoMap initial={{ lng: 28.98, lat: 41.0, zoom: 10.4, pitch: 50, bearing: -15 }} buildings={false} density={density} height={440} />
+              <DensityLegend className="absolute bottom-12 left-3 z-30" />
+            </div>
           </Card>
         </div>
       </Demo>
