@@ -1,0 +1,276 @@
+@import 'tailwindcss';
+
+/* Koyu mod: <html class="dark"> (ThemeProvider yazar) */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * eskepe tokenları — kitchensink'teki (apple-rn-tasarim) paletin birebir karşılığı.
+ * Ham değerler yalnız burada; bileşenler Tailwind sınıflarıyla (bg-bg-grouped, text-label, bg-accent …) kullanır.
+ */
+/*
+ * eskepe tokenları — "Modern Web SaaS" çizgisi (Linear / Stripe disiplini):
+ * kırık beyaz / kömür zemin, 1px kenarlıklı kartlar, nötr gri metin, koyu indigo marka rengi,
+ * antrasit ana aksiyon. Ham değerler yalnız burada.
+ */
+:root {
+  --accent: #4f46e5;
+  --on-accent: #ffffff;
+  --primary: #111827;
+  --on-primary: #ffffff;
+
+  --label: #111827;
+  --label-secondary: #4b5563;
+  --label-tertiary: #9ca3af;
+  --label-quaternary: #d1d5db;
+
+  --bg: #ffffff;
+  --bg-secondary: #f8f9fa;
+  --bg-tertiary: #ffffff;
+  --bg-grouped: #f8f9fa;
+  --bg-grouped-secondary: #ffffff;
+  --bg-grouped-tertiary: #f3f4f6;
+
+  --fill: rgba(17, 24, 39, 0.12);
+  --fill-secondary: rgba(17, 24, 39, 0.08);
+  --fill-tertiary: rgba(17, 24, 39, 0.05);
+  --fill-quaternary: rgba(17, 24, 39, 0.035);
+
+  --separator: #e5e7eb;
+  --separator-opaque: #e5e7eb;
+  --border-strong: #d1d5db;
+
+  --glass-thin: #ffffff;
+  --glass-regular: #ffffff;
+  --glass-thick: #ffffff;
+  --glass-edge: #e5e7eb;
+  --glass-fallback: #ffffff;
+
+  --overlay: rgba(17, 24, 39, 0.4);
+
+  --sys-blue: #2563eb;
+  --sys-green: #15803d;
+  --sys-red: #dc2626;
+  --sys-orange: #c2410c;
+  --sys-yellow: #ca8a04;
+  --sys-pink: #db2777;
+  --sys-purple: #7c3aed;
+  --sys-indigo: #4f46e5;
+  --sys-teal: #0f766e;
+  --sys-mint: #0d9488;
+  --sys-gray: #6b7280;
+
+  --sh-sm: 0 1px 2px rgba(16, 24, 40, 0.05);
+  --sh-md: 0 4px 8px -2px rgba(16, 24, 40, 0.08), 0 2px 4px -2px rgba(16, 24, 40, 0.04);
+  --sh-lg: 0 12px 24px -6px rgba(16, 24, 40, 0.12), 0 4px 8px -4px rgba(16, 24, 40, 0.05);
+  --sh-xl: 0 24px 48px -12px rgba(16, 24, 40, 0.22);
+
+  --hairline: 1px;
+  color-scheme: light;
+}
+
+.dark {
+  --accent: #6366f1;
+  --primary: #f3f4f6;
+  --on-primary: #0f1115;
+
+  --label: #e5e7eb;
+  --label-secondary: #9ca3af;
+  --label-tertiary: #6b7280;
+  --label-quaternary: #374151;
+
+  --bg: #16181d;
+  --bg-secondary: #0f1115;
+  --bg-tertiary: #1d2026;
+  --bg-grouped: #0f1115;
+  --bg-grouped-secondary: #16181d;
+  --bg-grouped-tertiary: #1d2026;
+
+  --fill: rgba(255, 255, 255, 0.12);
+  --fill-secondary: rgba(255, 255, 255, 0.08);
+  --fill-tertiary: rgba(255, 255, 255, 0.05);
+  --fill-quaternary: rgba(255, 255, 255, 0.035);
+
+  --separator: #262a31;
+  --separator-opaque: #262a31;
+  --border-strong: #353a43;
+
+  --glass-thin: #16181d;
+  --glass-regular: #16181d;
+  --glass-thick: #1a1d23;
+  --glass-edge: #2a2e36;
+  --glass-fallback: #16181d;
+
+  --overlay: rgba(0, 0, 0, 0.6);
+
+  --sys-blue: #60a5fa;
+  --sys-green: #4ade80;
+  --sys-red: #f87171;
+  --sys-orange: #fb923c;
+  --sys-yellow: #facc15;
+  --sys-pink: #f472b6;
+  --sys-purple: #a78bfa;
+  --sys-indigo: #818cf8;
+  --sys-teal: #2dd4bf;
+  --sys-mint: #5eead4;
+  --sys-gray: #9ca3af;
+
+  --sh-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --sh-md: 0 4px 12px rgba(0, 0, 0, 0.4);
+  --sh-lg: 0 12px 28px rgba(0, 0, 0, 0.5);
+  --sh-xl: 0 24px 56px rgba(0, 0, 0, 0.6);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --color-accent: var(--accent);
+  --color-accent-tint: color-mix(in srgb, var(--accent) 10%, transparent);
+  --color-on-accent: var(--on-accent);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-border-strong: var(--border-strong);
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', 'Cascadia Code', Consolas, monospace;
+
+  --color-label: var(--label);
+  --color-label-secondary: var(--label-secondary);
+  --color-label-tertiary: var(--label-tertiary);
+  --color-label-quaternary: var(--label-quaternary);
+
+  --color-bg: var(--bg);
+  --color-bg-secondary: var(--bg-secondary);
+  --color-bg-tertiary: var(--bg-tertiary);
+  --color-bg-grouped: var(--bg-grouped);
+  --color-bg-grouped-secondary: var(--bg-grouped-secondary);
+  --color-bg-grouped-tertiary: var(--bg-grouped-tertiary);
+
+  --color-fill: var(--fill);
+  --color-fill-secondary: var(--fill-secondary);
+  --color-fill-tertiary: var(--fill-tertiary);
+  --color-fill-quaternary: var(--fill-quaternary);
+
+  --color-separator: var(--separator);
+  --color-separator-opaque: var(--separator-opaque);
+
+  --color-glass-thin: var(--glass-thin);
+  --color-glass: var(--glass-regular);
+  --color-glass-thick: var(--glass-thick);
+  --color-glass-edge: var(--glass-edge);
+  --color-overlay: var(--overlay);
+
+  --color-success: var(--sys-green);
+  --color-warning: var(--sys-orange);
+  --color-danger: var(--sys-red);
+  --color-info: var(--sys-blue);
+  --color-ios-blue: var(--sys-blue);
+  --color-ios-green: var(--sys-green);
+  --color-ios-red: var(--sys-red);
+  --color-ios-orange: var(--sys-orange);
+  --color-ios-yellow: var(--sys-yellow);
+  --color-ios-pink: var(--sys-pink);
+  --color-ios-purple: var(--sys-purple);
+  --color-ios-indigo: var(--sys-indigo);
+  --color-ios-teal: var(--sys-teal);
+  --color-ios-mint: var(--sys-mint);
+  --color-ios-gray: var(--sys-gray);
+
+  /* Köşe yarıçapı — keskin SaaS ölçeği: xs 4 · sm 6 (buton/input) · md 6 · lg 8 (kart) · xl 8 · 2xl 12 (modal) */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 8px;
+  --radius-2xl: 12px;
+
+  --shadow-sm: var(--sh-sm);
+  --shadow-md: var(--sh-md);
+  --shadow-lg: var(--sh-lg);
+  --shadow-xl: var(--sh-xl);
+
+  /* Masaüstü yoğunluğunda tip ölçeği (Inter). Adlar korunur, değerler küçültüldü. */
+  --text-large-title: 22px;
+  --text-large-title--line-height: 28px;
+  --text-large-title--letter-spacing: -0.3px;
+  --text-title1: 22px;
+  --text-title1--line-height: 28px;
+  --text-title1--letter-spacing: -0.3px;
+  --text-title2: 18px;
+  --text-title2--line-height: 24px;
+  --text-title2--letter-spacing: -0.2px;
+  --text-title3: 16px;
+  --text-title3--line-height: 22px;
+  --text-title3--letter-spacing: -0.1px;
+  --text-headline: 14px;
+  --text-headline--line-height: 20px;
+  --text-body: 14px;
+  --text-body--line-height: 20px;
+  --text-callout: 14px;
+  --text-callout--line-height: 20px;
+  --text-subheadline: 13px;
+  --text-subheadline--line-height: 18px;
+  --text-footnote: 12px;
+  --text-footnote--line-height: 16px;
+  --text-caption1: 12px;
+  --text-caption1--line-height: 16px;
+  --text-caption2: 11px;
+  --text-caption2--line-height: 14px;
+
+  --ease-spring: cubic-bezier(0.2, 0, 0, 1);
+
+  --animate-fade-in: fade-in 180ms ease-out;
+  --animate-pop-in: pop-in 260ms var(--ease-spring);
+  --animate-slide-up: slide-up 320ms var(--ease-spring);
+  --animate-slide-in-left: slide-in-left 320ms var(--ease-spring);
+  --animate-toast-in: toast-in 320ms var(--ease-spring);
+}
+
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pop-in { from { opacity: 0; transform: scale(0.98) translateY(-2px); } to { opacity: 1; transform: scale(1); } }
+@keyframes slide-up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes slide-in-left { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+@keyframes slide-in-right { from { transform: translateX(105%); } to { transform: translateX(0); } }
+@keyframes toast-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+
+@layer base {
+  html { -webkit-tap-highlight-color: transparent; }
+  body {
+    @apply bg-bg-grouped text-label font-sans text-body antialiased;
+    font-feature-settings: 'cv11', 'ss01';
+    transition: background-color 250ms, color 250ms;
+  }
+  button { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  ::selection { background: color-mix(in srgb, var(--accent) 25%, transparent); }
+  * { scrollbar-width: thin; scrollbar-color: var(--fill) transparent; }
+}
+
+@layer components {
+  /* Yüzey katmanları: bulanıklık yok; açılır menü / modal / bildirim için düz yüzey + kenarlık + gölge */
+  .glass {
+    background: var(--glass-regular);
+    box-shadow: var(--sh-lg), 0 0 0 1px var(--glass-edge);
+  }
+  .glass-thick {
+    background: var(--glass-thick);
+    box-shadow: var(--sh-xl), 0 0 0 1px var(--glass-edge);
+  }
+  /* Basılma: ölçek yok, yalnızca renk geçişi */
+  .pressable { transition: background-color 120ms, color 120ms, border-color 120ms, box-shadow 120ms; }
+  .num { font-variant-numeric: tabular-nums; }
+}
+
+/* Kaydırıcı: 4px ray, 16px topuz */
+.esk-range::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--accent) var(--pct), var(--fill) var(--pct)); }
+.esk-range::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--accent) var(--pct), var(--fill) var(--pct)); }
+.esk-range::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -6px; border-radius: 50%; background: #fff; border: 1px solid var(--border-strong); box-shadow: var(--sh-sm); }
+.esk-range::-moz-range-thumb { width: 16px; height: 16px; border: 1px solid var(--border-strong); border-radius: 50%; background: #fff; box-shadow: var(--sh-sm); }
+
+/* 1px ayırıcılar (varyantlarla kullanılabilsin diye utility) */
+@utility hairline-b { box-shadow: inset 0 calc(var(--hairline) * -1) 0 var(--separator); }
+@utility hairline-t { box-shadow: inset 0 var(--hairline) 0 var(--separator); }
+@utility ring-hairline { box-shadow: 0 0 0 var(--hairline) var(--separator); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0ms !important; transition-duration: 0ms !important; }
+}

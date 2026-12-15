@@ -1,0 +1,58 @@
+import {
+  Activity, BarChart3, Bell, Boxes, Bug, ClipboardList, Component, FileX, KeyRound, LayoutDashboard, Lock, LogIn, Palette, ServerCrash, Settings,
+  UserX, Users, UserRound, type LucideIcon,
+} from 'lucide-react';
+
+/** Tıklanınca sayfaya giden menü satırı. */
+export type NavLeaf = { to: string; title: string; icon: LucideIcon; description: string; badge?: number };
+/** İç içe menü: tıklanınca altındaki satırları açıp kapatır. */
+export type NavParent = { key: string; title: string; icon: LucideIcon; children: NavLeaf[] };
+export type NavItem = NavLeaf | NavParent;
+export type NavGroup = { key: string; title: string; items: NavItem[] };
+
+export const isParent = (i: NavItem): i is NavParent => 'children' in i;
+
+export const navTree: NavGroup[] = [
+  {
+    key: 'overview', title: 'Genel', items: [
+      { to: '/', title: 'Gösterge paneli', icon: LayoutDashboard, description: 'Gelir, sipariş, ziyaretçi ve son etkinlik özeti.' },
+      { to: '/analytics', title: 'Analitik', icon: BarChart3, description: 'Trafik, dönüşüm, kanal ve kaynak grafikleri.' },
+      { to: '/monitoring', title: 'Sistem durumu', icon: Activity, description: 'Sunucu ölçerleri, gecikme ve çalışma süresi.' },
+    ],
+  },
+  {
+    key: 'manage', title: 'Yönetim', items: [
+      { to: '/orders', title: 'Siparişler', icon: ClipboardList, description: 'Arama, durum filtresi, toplu işlem, ayrıntı paneli.', badge: 6 },
+      { to: '/products', title: 'Ürünler', icon: Boxes, description: 'Katalog, stok durumu, fiyat ve satış.' },
+      { to: '/users', title: 'Kullanıcılar', icon: Users, description: 'Üye listesi, roller, davet ve askıya alma.' },
+      { to: '/roles', title: 'Roller ve yetkiler', icon: KeyRound, description: 'Kaynak-eylem izin tablosu.' },
+      { to: '/notifications', title: 'Bildirimler', icon: Bell, description: 'Okunmamışlar, türe göre süzme.', badge: 3 },
+    ],
+  },
+  {
+    key: 'account', title: 'Hesap', items: [
+      { to: '/profile', title: 'Profil', icon: UserRound, description: 'Kişisel bilgiler, güvenlik ve oturumlar.' },
+      { to: '/settings', title: 'Ayarlar', icon: Settings, description: 'Görünüm, bildirimler, mağaza ve entegrasyonlar.' },
+    ],
+  },
+  {
+    key: 'kit', title: 'Kitchen Sink', items: [
+      { to: '/components', title: 'Bileşenler', icon: Component, description: 'Düğme, form, liste, rozet, grafik, pencere … tüm bileşenler.' },
+      { to: '/foundations', title: 'Temeller', icon: Palette, description: 'Renk, tipografi, köşe ve materyal tokenları.' },
+      { to: '/login', title: 'Giriş ekranı', icon: LogIn, description: 'Cam kartlı oturum açma sayfası.' },
+      {
+        key: 'errors', title: 'Hatalar', icon: Bug, children: [
+          { to: '/errors/401', title: 'Unauthorized', icon: Lock, description: '401 · Oturum açılmamış.' },
+          { to: '/errors/403', title: 'Forbidden', icon: UserX, description: '403 · Erişim izni yok.' },
+          { to: '/errors/404', title: 'Not Found', icon: FileX, description: '404 · Sayfa bulunamadı.' },
+          { to: '/errors/500', title: 'Internal Server Error', icon: ServerCrash, description: '500 · Sunucu hatası.' },
+        ],
+      },
+    ],
+  },
+];
+
+/** Komut paleti için düz liste: iç içe menülerin yaprakları "Grup · Üst menü" altında. */
+export const flatNav = navTree.flatMap((g) =>
+  g.items.flatMap((i) => (isParent(i) ? i.children.map((c) => ({ ...c, group: `${g.title} · ${i.title}` })) : [{ ...i, group: g.title }])),
+);
