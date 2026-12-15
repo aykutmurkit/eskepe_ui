@@ -1,6 +1,6 @@
 import {
   Activity, AppWindow, BarChart3, Bell, BellRing, Boxes, Bug, CalendarDays, ChartPie, ClipboardList, Component, Database, FileX, FormInput, Inbox, KanbanSquare,
-  KeyRound, LayoutDashboard, List, ListChecks, ListCollapse, Lock, LogIn, MessageSquare, MousePointerClick, Navigation, Palette, ServerCrash, Settings,
+  KeyRound, LayoutDashboard, Map as MapIcon, List, ListChecks, ListCollapse, Lock, LogIn, MessageSquare, MousePointerClick, Navigation, Palette, ServerCrash, Settings,
   SlidersHorizontal, SquareMousePointer, Tag, TextCursorInput, ToggleRight, UserCog, UserX, Users, UserRound, type LucideIcon,
 } from 'lucide-react';
 
@@ -26,11 +26,12 @@ export const componentSections: { id: string; title: string; icon: LucideIcon }[
   { id: 'steps', title: 'Adımlar', icon: ListChecks },
   { id: 'notify', title: 'Bildirimler', icon: BellRing },
   { id: 'advanced', title: 'Gelişmiş form', icon: FormInput },
-  { id: 'dates', title: 'Tarih', icon: CalendarDays },
+  { id: 'dates', title: 'Tarih ve saat', icon: CalendarDays },
   { id: 'choices', title: 'Seçenekler', icon: SlidersHorizontal },
   { id: 'popovers', title: 'Açılır kutular', icon: SquareMousePointer },
   { id: 'disclosure', title: 'Akordeon', icon: ListCollapse },
   { id: 'data', title: 'Veri', icon: Database },
+  { id: 'map', title: 'Harita', icon: MapIcon },
   { id: 'kanban', title: 'Kanban', icon: KanbanSquare },
   { id: 'charts', title: 'Grafikler', icon: ChartPie },
   { id: 'empty', title: 'Boş durum', icon: Inbox },
@@ -42,6 +43,7 @@ export const navTree: NavGroup[] = [
       { to: '/', title: 'Gösterge paneli', icon: LayoutDashboard, description: 'Gelir, sipariş, ziyaretçi ve son etkinlik özeti.' },
       { to: '/analytics', title: 'Analitik', icon: BarChart3, description: 'Trafik, dönüşüm, kanal ve kaynak grafikleri.' },
       { to: '/monitoring', title: 'Sistem durumu', icon: Activity, description: 'Sunucu ölçerleri, gecikme ve çalışma süresi.' },
+      { to: '/locations', title: 'Mağazalar ve depolar', icon: MapIcon, description: 'Konum listesi ve eşzamanlı 3B harita (OpenFreeMap).' },
     ],
   },
   {

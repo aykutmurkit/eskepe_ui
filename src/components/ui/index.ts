@@ -13,3 +13,5 @@ export * from './Inputs';
 export * from './Calendar';
 export * from './Misc';
 export * from './Kanban';
+export * from './Pickers';
+export * from './Map';

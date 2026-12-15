@@ -5,7 +5,7 @@ import {
 import {
   Accordion, Avatar, Breadcrumb, Button, ButtonGroup, Calendar, Card, CodeBlock, ColorPicker, Combobox, ContextMenu, CopyField, DatePicker, DescriptionList,
   FileDrop, GroupButton, HoverCard, InputGroup, Kanban, Kbd, NumberInput, OtpInput, Pagination, PasswordInput, Popover, RadioGroup, Rating, Separator, Status,
-  StepLoader, Steps, Tabs, TagsInput, TextField, Timeline, ToggleGroup, Tooltip, UptimeBar, Badge, type DateRange, type KanbanCard, type StatusKind, type UploadFile,
+  StepLoader, Steps, Tabs, TimePicker, DateTimePicker, RangeSlider, TreeView, PhoneInput, GeoMap, type TreeNode, type MapMarker, type MapPreset, TagsInput, TextField, Timeline, ToggleGroup, Tooltip, UptimeBar, Badge, type DateRange, type KanbanCard, type StatusKind, type UploadFile,
 } from '@/components/ui';
 import { useToast } from '@/lib/toast';
 import { cn } from '@/lib/cn';
@@ -31,6 +31,37 @@ export function Row({ label, children, className }: { label: string; children: R
 }
 
 const cities = ['İstanbul', 'Ankara', 'İzmir', 'Bursa', 'Antalya', 'Konya', 'Adana', 'Trabzon', 'Eskişehir', 'Gaziantep'].map((c, i) => ({ value: c, label: c, hint: `${(i * 7 + 6) % 81 + 1}` }));
+const categories: TreeNode[] = [
+  { id: 'elektronik', label: 'Elektronik', children: [
+    { id: 'telefon', label: 'Telefon', meta: 128 },
+    { id: 'bilgisayar', label: 'Bilgisayar', children: [{ id: 'dizustu', label: 'Dizüstü', meta: 64 }, { id: 'masaustu', label: 'Masaüstü', meta: 21 }, { id: 'tablet', label: 'Tablet', meta: 37 }] },
+    { id: 'aksesuar', label: 'Aksesuar', meta: 412 },
+  ] },
+  { id: 'ev', label: 'Ev ve yaşam', children: [{ id: 'mutfak', label: 'Mutfak', meta: 96 }, { id: 'aydinlatma', label: 'Aydınlatma', meta: 48 }] },
+  { id: 'kamp', label: 'Kamp ve outdoor', children: [{ id: 'cadir', label: 'Çadır', meta: 18 }, { id: 'fener', label: 'Fener', meta: 9 }] },
+];
+
+const regions: MapMarker[] = [
+  { id: 'fra', lng: 8.6821, lat: 50.1109, title: 'Orta Avrupa (Frankfurt)', subtitle: 'Birincil veritabanı · eu-central-1', badge: 'Birincil', tone: 'accent', pulse: true, body: <span className="text-label-secondary">12 ms · %99,99 çalışma · 4 vCPU / 16 GB</span> },
+  { id: 'ist', lng: 28.9784, lat: 41.0082, title: 'Türkiye kenar sunucusu', subtitle: 'Edge · İstanbul', badge: 'Edge', tone: 'success', pulse: true, body: <span className="text-label-secondary">4 ms · önbellek isabeti %94</span> },
+  { id: 'lon', lng: -0.1276, lat: 51.5072, title: 'Batı Avrupa (Londra)', subtitle: 'Okuma kopyası · eu-west-2', badge: 'Kopya', tone: 'success', body: <span className="text-label-secondary">19 ms · gecikme 0,4 sn</span> },
+  { id: 'iad', lng: -77.4874, lat: 39.0438, title: 'Doğu ABD (Virginia)', subtitle: 'Okuma kopyası · us-east-1', badge: 'Kopya', tone: 'warning', body: <span className="text-warning">Gecikme yüksek: 2,1 sn</span> },
+  { id: 'nrt', lng: 139.6917, lat: 35.6895, title: 'Kuzeydoğu Asya (Tokyo)', subtitle: 'Okuma kopyası · ap-northeast-1', badge: 'Kopya', tone: 'success', body: <span className="text-label-secondary">31 ms · gecikme 0,6 sn</span> },
+  { id: 'sin', lng: 103.8198, lat: 1.3521, title: 'Güneydoğu Asya (Singapur)', subtitle: 'Bakımda · ap-southeast-1', badge: 'Bakım', tone: 'gray', body: <span className="text-label-secondary">Planlı bakım 02:00–04:00</span> },
+];
+const istanbulPresets: MapPreset[] = [
+  { label: 'Galata', lng: 28.9741, lat: 41.0256, zoom: 16.2, pitch: 60, bearing: -20 },
+  { label: 'Levent', lng: 29.0112, lat: 41.0811, zoom: 15.6, pitch: 62, bearing: 30 },
+  { label: 'Beşiktaş', lng: 29.0056, lat: 41.0422, zoom: 15.8, pitch: 55, bearing: -40 },
+  { label: 'Kadıköy', lng: 29.0263, lat: 40.9903, zoom: 15.8, pitch: 55, bearing: 15 },
+];
+const istanbulMarkers: MapMarker[] = [
+  { id: 'g', lng: 28.9741, lat: 41.0256, title: 'Galata Mağazası', subtitle: 'Beyoğlu · Galata Kulesi’ne 180 m', label: '₺46K', badge: 'Bugün' },
+  { id: 'l', lng: 29.0108, lat: 41.0789, title: 'Levent Kanyon', subtitle: 'İş merkezi ve gökdelenler', label: '₺31K', badge: 'Bugün' },
+  { id: 'b', lng: 29.0056, lat: 41.0422, title: 'Beşiktaş Teslim Noktası', subtitle: 'Çarşı', label: '₺12K', badge: 'Bugün' },
+  { id: 'k', lng: 29.0261, lat: 40.9862, title: 'Moda Teslim Noktası', subtitle: 'Kadıköy', label: '₺18K', badge: 'Bugün' },
+];
+
 const uptime: StatusKind[] = Array.from({ length: 60 }, (_, i) => (i === 17 ? 'down' : i === 41 || i === 42 ? 'degraded' : i === 52 ? 'maintenance' : 'online'));
 
 export function MoreDemos() {
@@ -50,6 +81,15 @@ export function MoreDemos() {
   const [multi, setMulti] = useState<string[]>(['Ankara', 'Bursa']);
   const [date, setDate] = useState<Date | null>(NOW);
   const [range, setRange] = useState<DateRange>({ from: new Date(2026, 11, 8), to: new Date(2026, 11, 14) });
+  const [time, setTime] = useState('14:30');
+  const [slot, setSlot] = useState('');
+  const [meeting, setMeeting] = useState<Date | null>(new Date(2026, 11, 18, 10, 30));
+  const [priceRange, setPriceRange] = useState<[number, number]>([250, 1800]);
+  const [cats, setCats] = useState<string[]>(['telefon', 'dizustu', 'masaustu']);
+  const [folder, setFolder] = useState('dizustu');
+  const [phone, setPhone] = useState({ country: 'TR', number: '5321234567' });
+  const [region, setRegion] = useState<string | null>('fra');
+  const [spot, setSpot] = useState<string | null>(null);
   const [color, setColor] = useState('#4f46e5');
   const [files, setFiles] = useState<UploadFile[]>([{ name: 'fatura-aralik.pdf', size: 248000, progress: 100 }]);
   const [plan, setPlan] = useState<'starter' | 'pro' | 'team'>('pro');
@@ -167,7 +207,12 @@ export function MoreDemos() {
         </Card>
       </Demo>
 
-      <Demo id="dates" title="Tarih" desc="Tek tarih ve aralık seçici; Pazartesi başlangıçlı takvim, bugün vurgulu.">
+      <Demo id="dates" title="Tarih ve saat" desc="Tarih, aralık, saat ve tarih-saat seçiciler; Pazartesi başlangıçlı takvim, bugün vurgulu.">
+        <Card className="mb-4 flex flex-wrap items-start gap-8">
+          <TimePicker label="Teslimat saati" value={time} onChange={setTime} hint="Yazabilir ya da listeden seçebilirsiniz" />
+          <TimePicker label="Mesai içi randevu" value={slot} onChange={setSlot} step={15} min="09:00" max="18:00" hint="09:00–18:00, 15 dk aralık" />
+          <div className="w-72"><DateTimePicker label="Toplantı" value={meeting} onChange={setMeeting} today={NOW} /></div>
+        </Card>
         <Card className="flex flex-wrap items-start gap-8">
           <div className="flex w-64 flex-col gap-5">
             <DatePicker label="Teslim tarihi" value={date} onChange={setDate} today={NOW} />
@@ -178,8 +223,19 @@ export function MoreDemos() {
         </Card>
       </Demo>
 
-      <Demo id="choices" title="Seçenekler" desc="Radyo grubu (liste / kart), puanlama, geçiş düğmeleri ve düğme grubu.">
+      <Demo id="choices" title="Seçenekler" desc="Radyo grubu, puanlama, geçiş düğmeleri, düğme grubu, aralık kaydırıcısı, telefon ve ağaç.">
         <Card>
+          <Row label="Fiyat aralığı"><RangeSlider label="Fiyat" min={0} max={5000} step={50} value={priceRange} onChange={setPriceRange} format={(n) => `₺${n.toLocaleString('tr-TR')}`} /></Row>
+          <Row label="Telefon"><div className="w-72"><PhoneInput value={phone} onChange={setPhone} hint="Ülke kodunu seçin" /></div></Row>
+          <Row label="Ağaç (onaylı)" className="block">
+            <div className="w-full max-w-sm">
+              <TreeView nodes={categories} defaultOpen={['elektronik', 'bilgisayar']} checked={cats} onCheckedChange={setCats} />
+              <p className="mt-2 text-footnote text-label-secondary">{cats.length} kategori seçili</p>
+            </div>
+          </Row>
+          <Row label="Ağaç (seçim)" className="block">
+            <div className="w-full max-w-sm"><TreeView nodes={categories} defaultOpen={['elektronik', 'bilgisayar']} selected={folder} onSelect={setFolder} /></div>
+          </Row>
           <Row label="Radyo" className="block">
             <RadioGroup label="Kargo" value={ship} onChange={setShip} options={[
               { value: 'std', label: 'Standart kargo', description: '2–4 iş günü · Ücretsiz' },
@@ -286,6 +342,21 @@ export function MoreDemos() {
           <div className="xl:col-span-2">
             <CodeBlock title="src/lib/toast.ts" lang="ts" code={`const toast = useToast();\n\ntoast({ title: '3 sipariş arşivlendi', action: { label: 'Geri al', onClick: undo } });\n\nawait toast.promise(saveReport(), {\n  loading: 'Rapor hazırlanıyor…',\n  success: 'Rapor indirildi',\n  error: 'Rapor oluşturulamadı',\n});`} />
           </div>
+        </div>
+      </Demo>
+
+      <Demo id="map" title="Harita" desc="OpenFreeMap + MapLibre GL: 3B binalar, küre görünümü, pusula, tema uyumu ve nabız atan işaretçiler. Ctrl + sürükle ile döndürün. Tam sayfa örneği: Genel → Mağazalar ve depolar.">
+        <div className="grid gap-4 2xl:grid-cols-2">
+          <Card>
+            <p className="text-subheadline font-semibold">Küresel bölgeler</p>
+            <p className="mb-3 text-footnote text-label-secondary">Küre projeksiyonu açık; bir bölgeye tıklayın.</p>
+            <GeoMap initial={{ lng: 25, lat: 35, zoom: 1.6 }} globe buildings={false} markers={regions} selected={region} onSelect={setRegion} flyZoom={2.4} height={380} />
+          </Card>
+          <Card>
+            <p className="text-subheadline font-semibold">İstanbul · 3B binalar</p>
+            <p className="mb-3 text-footnote text-label-secondary">Eğimli kamera ve bina ekstrüzyonu; işaretçiler bugünkü ciroyu gösteriyor.</p>
+            <GeoMap initial={istanbulPresets[0]!} presets={istanbulPresets} markers={istanbulMarkers} selected={spot} onSelect={setSpot} height={380} />
+          </Card>
         </div>
       </Demo>
 
