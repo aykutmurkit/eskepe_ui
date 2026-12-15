@@ -176,6 +176,9 @@ export function GeoMap({
   const { resolved } = useTheme();
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MLMap | null>(null);
+  // Stil (ve kaynaklarımızı ekleyebileceğimiz an) hazır mı? isStyleLoaded() karolar yüklenirken
+  // de false döndüğü için kullanılmaz; aksi halde canlı haritada katmanlar çizilmeden atlanır.
+  const styleOk = useRef(false);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const [cam, setCam] = useState({ lng: initial.lng, lat: initial.lat, zoom: initial.zoom, pitch: initial.pitch ?? 0, bearing: initial.bearing ?? 0 });
@@ -219,6 +222,7 @@ export function GeoMap({
       map = m;
       mapRef.current = m;
       m.on('style.load', () => {
+        styleOk.current = true;
         const o = opts.current;
         if (buildings) addBuildings(m, o.theme, o.is3d);
         m.setProjection({ type: o.isGlobe ? 'globe' : 'mercator' });
@@ -245,11 +249,12 @@ export function GeoMap({
   useEffect(() => {
     if (!mapRef.current || firstTheme.current === resolved) return;
     firstTheme.current = resolved;
+    styleOk.current = false;
     mapRef.current.setStyle(STYLE[resolved]);
   }, [resolved]);
 
   useEffect(() => { project(); }, [markers, project]);
-  useEffect(() => { if (ready && mapRef.current?.isStyleLoaded()) syncRoutes(mapRef.current, routes); }, [routes, ready]);
+  useEffect(() => { if (ready && styleOk.current && mapRef.current) syncRoutes(mapRef.current, routes); }, [routes, ready]);
 
   /* Yoğunluk: noktaları H3 peteklerine topla (h3-js yalnızca gerekince yüklenir). */
   useEffect(() => {
@@ -259,7 +264,7 @@ export function GeoMap({
     return () => { alive = false; };
   }, [density]);
   useEffect(() => {
-    if (ready && mapRef.current?.isStyleLoaded()) syncHex(mapRef.current, hexGeo, !!density?.extrude);
+    if (ready && styleOk.current && mapRef.current) syncHex(mapRef.current, hexGeo, !!density?.extrude);
     if (!hexGeo) setHexHover(null);
   }, [hexGeo, density?.extrude, ready]);
 

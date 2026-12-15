@@ -230,6 +230,12 @@ export function MapPage() {
               </button>
             ))}
           </div>
+          {/* Hızlı katman: H3 yoğunluk (ayrıntılı ayarlar Katmanlar panelinde) */}
+          <button type="button" aria-pressed={layers.density} onClick={() => setLayers((l) => ({ ...l, density: !l.density }))}
+            className={cn('pointer-events-auto flex h-8 items-center gap-1.5 self-start rounded-md border px-2.5 text-footnote font-medium shadow-sm backdrop-blur-sm transition-colors',
+              layers.density ? 'border-transparent bg-primary text-on-primary' : 'border-separator bg-bg-grouped-secondary/95 text-label-secondary hover:text-label')}>
+            <Hexagon className="size-3.5" strokeWidth={1.75} />Yoğunluk
+          </button>
         </div>
 
         {/* Sol alt: hız göstergesi ya da yoğunluk göstergesi */}
