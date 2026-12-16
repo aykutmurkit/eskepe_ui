@@ -1,7 +1,7 @@
 /**
  * Geçmiş izleme için örnek (mock) GPS izi.
  *
- * Şimdilik tek bir standart sefer: Kartal Depo → Ataşehir (teslimat) → Bayrampaşa.
+ * Her gün iki standart sefer: sabah Kartal Depo → Ataşehir (teslimat) → Bayrampaşa, öğleden sonra dönüş.
  * Yol geometrisi OSRM'den alınır (yoksa kaba bir yedek çizgi kullanılır); hız, duraklar,
  * trafik ve olaylar bu geometri üzerinde, seçilen araç ve güne göre deterministik üretilir.
  * Gerçek sistemde bu dosyanın yerini araç takip API'sinden gelen kayıtlar alır.
@@ -18,14 +18,21 @@ export type Track = {
   start: number; end: number; distance: number; driveMs: number; stopMs: number; maxSpeed: number; avgSpeed: number;
   /** Bu güzergâhta uyarı verilen hız sınırı (km/sa). */
   limit: number;
+  /** Kayıt olan aralıklar (seferler). Aradaki boşluklar zaman ekseninde daraltılır. */
+  segs: { from: number; to: number }[];
+  /** Aralık birden fazla güne yayılıyor mu (etiketlerde tarih gösterilir). */
+  multiDay: boolean;
 };
 
 /** Seferin durakları: başlangıç, ara teslimat, varış. */
-export const TRIP: { name: string; at: LngLat; dwellMin?: number }[] = [
+export const STOPS: { name: string; at: LngLat; dwellMin?: number }[] = [
+  // (gidiş sırası; dönüş seferi bunu tersten izler)
   { name: 'Kartal Depo', at: [29.1878, 40.8885] },
   { name: 'Ataşehir · Teslimat', at: [29.1110, 40.9925], dwellMin: 11 },
   { name: 'Bayrampaşa · Teslimat', at: [28.9010, 41.0440] },
 ];
+
+export const TRIP = STOPS;
 
 /** OSRM'e ulaşılamazsa: karada kalan kaba bir güzergâh (D-100 → 15 Temmuz Köprüsü → Bayrampaşa). */
 const FALLBACK: LngLat[] = [
@@ -41,7 +48,7 @@ let geomCache: Promise<{ coords: LngLat[]; legEnds: number[] }> | null = null;
 
 /** Yol geometrisini bir kez getirir ve saklar. */
 function loadGeometry(): Promise<{ coords: LngLat[]; legEnds: number[] }> {
-  geomCache ??= getRoutes(TRIP.map((s) => s.at), 'car')
+  geomCache ??= getRoutes(STOPS.map((s) => s.at), 'car')
     .then((r) => {
       const best = r[0];
       if (!best || best.coords.length < 2) throw new Error('rota yok');
@@ -100,14 +107,17 @@ function targetSpeed(at: LngLat, s: number, total: number, legEnds: number[], rn
   return 60 + rnd() * 18;
 }
 
-/** Seçilen araç ve gün için izi üretir. */
-export async function loadTrack(vehicle: string, dayOffset: number): Promise<Track> {
-  const { coords, legEnds } = await loadGeometry();
+/** Bir seferi üretir: sabah gidiş (Kartal → Bayrampaşa) ya da öğleden sonra dönüş. */
+async function buildTrip(vehicle: string, dayOffset: number, back: boolean): Promise<Track> {
+  const geo = await loadGeometry();
+  const coords = back ? [...geo.coords].reverse() : geo.coords;
   const d = cumDist(coords), total = d[d.length - 1]!;
-  const rnd = mulberry(hash(`${vehicle}|${dayOffset}`));
+  const legEnds = back ? [...geo.legEnds.slice(0, -1).reverse().map((e) => total - e), total] : geo.legEnds;
+  const TRIP = back ? [...STOPS].reverse() : STOPS;
+  const rnd = mulberry(hash(`${vehicle}|${dayOffset}${back ? '|b' : ''}`));
 
-  // Başlangıç: seçilen gün, 08:20–08:50 arası
-  const day = new Date(); day.setHours(8, 20 + Math.floor(rnd() * 30), 0, 0); day.setDate(day.getDate() - dayOffset);
+  // Başlangıç: gidiş 08:20–08:50, dönüş 15:00–15:40
+  const day = new Date(); day.setHours(back ? 15 : 8, (back ? 0 : 20) + Math.floor(rnd() * (back ? 40 : 30)), 0, 0); day.setDate(day.getDate() - dayOffset);
   let t = day.getTime();
 
   const samples: TrackSample[] = [];
@@ -184,7 +194,110 @@ export async function loadTrack(vehicle: string, dayOffset: number): Promise<Tra
     start: samples[0]!.t, end: t, distance: total, driveMs, stopMs: t - samples[0]!.t - driveMs,
     maxSpeed: Math.max(...samples.map((x) => x.speed)),
     avgSpeed: Math.round(total / 1000 / (driveMs / 3600000)),
+    segs: [{ from: samples[0]!.t, to: t }], multiDay: false,
   };
+}
+
+const DAY = 864e5;
+const tripCache = new Map<string, Promise<Track>>();
+const trip = (v: string, off: number, back: boolean) => {
+  const k = `${v}|${off}|${back}`;
+  if (!tripCache.has(k)) tripCache.set(k, buildTrip(v, off, back));
+  return tripCache.get(k)!;
+};
+
+/**
+ * [from, to] aralığındaki kayıtlar: o günlerin seferleri aralığa (ve şimdiye) göre kırpılıp tek izde birleşir.
+ * Aralıkta hiç kayıt yoksa null.
+ */
+export async function loadRange(vehicle: string, from: number, to: number): Promise<Track | null> {
+  const now = Date.now();
+  to = Math.min(to, now);
+  if (to <= from) return null;
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const first = Math.max(0, Math.ceil((today.getTime() - from) / DAY)), last = Math.max(0, Math.ceil((today.getTime() - to) / DAY));
+  const parts: Track[] = [];
+  for (let off = Math.min(first, 60); off >= last; off--) for (const back of [false, true]) {
+    const tr = await trip(vehicle, off, back);
+    if (tr.end < from || tr.start > to) continue;
+    parts.push(tr.start >= from && tr.end <= to ? tr : clip(tr, from, to));
+  }
+  const ok = parts.filter((p) => p.samples.length > 1);
+  if (!ok.length) return null;
+  if (ok.length === 1) return ok[0]!;
+  const samples = ok.flatMap((p) => p.samples);
+  const driveMs = ok.reduce((a, p) => a + p.driveMs, 0), distance = ok.reduce((a, p) => a + p.distance, 0);
+  const start = samples[0]!.t, end = samples[samples.length - 1]!.t;
+  return {
+    samples, coords: ok.flatMap((p) => p.coords), events: ok.flatMap((p) => p.events), stops: ok.flatMap((p) => p.stops), limit: LIMIT,
+    start, end, distance, driveMs, stopMs: ok.reduce((a, p) => a + p.stopMs, 0),
+    maxSpeed: Math.max(...ok.map((p) => p.maxSpeed)), avgSpeed: driveMs ? Math.round(distance / 1000 / (driveMs / 3600000)) : 0,
+    segs: ok.flatMap((p) => p.segs), multiDay: new Date(start).toDateString() !== new Date(end).toDateString(),
+  };
+}
+
+/** Seferi [from, to] aralığına kırpar; mesafe ve süreler kırpılan kısma göre yeniden hesaplanır. */
+function clip(tr: Track, from: number, to: number): Track {
+  const samples = tr.samples.filter((x) => x.t >= from && x.t <= to);
+  if (samples.length < 2) return { ...tr, samples };
+  const start = samples[0]!.t, end = samples[samples.length - 1]!.t;
+  let distance = 0;
+  for (let i = 1; i < samples.length; i++) distance += haversine([samples[i - 1]!.lng, samples[i - 1]!.lat], [samples[i]!.lng, samples[i]!.lat]);
+  const moving = samples.filter((x) => x.stop == null);
+  const driveMs = moving.length * STEP * 1000;
+  const coords: LngLat[] = [];
+  for (const x of samples) { const p = coords[coords.length - 1]; if (!p || p[0] !== x.lng || p[1] !== x.lat) coords.push([x.lng, x.lat]); }
+  return {
+    ...tr, samples, coords, distance, driveMs, stopMs: end - start - driveMs, start, end,
+    events: tr.events.filter((e) => e.t >= start && e.t <= end),
+    stops: tr.stops.filter((x) => x.to >= start && x.from <= end).map((x) => ({ ...x, from: Math.max(x.from, start), to: Math.min(x.to, end) })),
+    maxSpeed: Math.max(...samples.map((x) => x.speed)), avgSpeed: driveMs ? Math.round(distance / 1000 / (driveMs / 3600000)) : 0,
+    segs: [{ from: start, to: end }],
+  };
+}
+
+/** Bir günün tüm kayıtları (gidiş + dönüş). */
+export async function loadTrack(vehicle: string, dayOffset: number): Promise<Track | null> {
+  const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - dayOffset);
+  return loadRange(vehicle, d.getTime(), d.getTime() + DAY - 1);
+}
+
+/* ───────── Zaman ekseni: seferler arası boşluklar daraltılır ───────── */
+
+/** Boşluklar eksende sabit, kısa bir pay alır (toplam kayıt süresinin %4'ü). */
+function axis(tr: Track) {
+  const active = tr.segs.reduce((a, s) => a + (s.to - s.from), 0) || 1;
+  const gap = tr.segs.length > 1 ? active * 0.04 : 0;
+  return { total: active + gap * (tr.segs.length - 1), gap };
+}
+/** t anının eksendeki yeri (0–1). */
+export function frac(tr: Track, t: number) {
+  const { total, gap } = axis(tr);
+  let u = 0;
+  for (const [i, s] of tr.segs.entries()) {
+    if (t <= s.to) return Math.max(0, (u + Math.max(0, t - s.from)) / total);
+    u += s.to - s.from + (i < tr.segs.length - 1 ? gap : 0);
+    const next = tr.segs[i + 1];
+    if (next && t < next.from) return (u - gap) / total; // boşlukta: bir önceki seferin sonu
+  }
+  return 1;
+}
+/** Eksendeki yer (0–1) → zaman; boşluğa düşerse sonraki seferin başı. */
+export function atFrac(tr: Track, f: number) {
+  const { total, gap } = axis(tr);
+  let u = Math.max(0, Math.min(1, f)) * total;
+  for (const [i, s] of tr.segs.entries()) {
+    const len = s.to - s.from;
+    if (u <= len) return s.from + u;
+    u -= len;
+    if (i < tr.segs.length - 1) { if (u <= gap) return tr.segs[i + 1]!.from; u -= gap; }
+  }
+  return tr.end;
+}
+/** Oynatırken boşluğa girilirse sonraki seferin başına atla. */
+export function skipGap(tr: Track, t: number) {
+  for (let i = 0; i < tr.segs.length - 1; i++) if (t > tr.segs[i]!.to && t < tr.segs[i + 1]!.from) return tr.segs[i + 1]!.from;
+  return t;
 }
 
 /** t anındaki konum: iki kayıt arasında doğrusal ara değer. */
@@ -192,8 +305,12 @@ export function sampleAt(tr: Track, t: number): TrackSample & { idx: number } {
   const ss = tr.samples;
   if (t <= ss[0]!.t) return { ...ss[0]!, idx: 0 };
   if (t >= ss[ss.length - 1]!.t) return { ...ss[ss.length - 1]!, idx: ss.length - 1 };
-  const i = Math.min(ss.length - 2, Math.floor((t - ss[0]!.t) / (STEP * 1000)));
-  const a = ss[i]!, b = ss[i + 1]!, f = (t - a.t) / (b.t - a.t || 1);
+  let lo = 0, hi = ss.length - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (ss[m]!.t <= t) lo = m; else hi = m; }
+  const i = lo, a = ss[i]!, b = ss[i + 1]!;
+  // Seferler arası boşlukta konum sabit kalır
+  if (b.t - a.t > STEP * 1000 * 3) return { ...a, idx: i };
+  const f = (t - a.t) / (b.t - a.t || 1);
   return { ...a, lng: a.lng + (b.lng - a.lng) * f, lat: a.lat + (b.lat - a.lat) * f, speed: Math.round(a.speed + (b.speed - a.speed) * f), idx: i };
 }
 
