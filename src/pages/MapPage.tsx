@@ -346,7 +346,7 @@ export function MapPage() {
                   ['vehicles', 'Araçlar', 'Canlı konum ve durum', Truck],
                   ['depots', 'Depolar', 'Depo ve aktarma merkezleri', Warehouse],
                   ['routes', 'Rota', 'Seçili aracın planlanan ve tamamlanan yolu', Route],
-                  ['labels', 'Plaka etiketleri', 'İkon yerine plaka göster', MapPin],
+                  ['labels', 'Plaka etiketleri', 'Aracın altında plakasını göster', MapPin],
                   ['density', 'Sipariş yoğunluğu', 'Bugünkü siparişler H3 peteklerinde', Hexagon],
                 ] as const).map(([k, t, d, I]) => (
                   <div key={k} className="flex items-center gap-3 py-2">

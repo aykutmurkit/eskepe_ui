@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowDownUp, ArrowUp, ArrowUpLeft, ArrowUpRight, Bike, Car, Check, Copy, CornerUpLeft, CornerUpRight, Crosshair, Flag, Footprints, GripVertical,
+  ArrowDownUp, ArrowUp, ArrowUpLeft, ArrowUpRight, Bike, Car, Check, Copy, CornerUpLeft, CornerUpRight, Crosshair, Flag, Footprints, GripVertical, LocateFixed,
   Loader2, MapPin, Merge, Plus, RotateCw, Search, Send, Split, Undo2, X, type LucideIcon,
 } from 'lucide-react';
-import { BrandLoader, Button, type MapMarker, type MapRoute, type MapTone } from '@/components/ui';
+import { BrandLoader, Button, Marquee, type MapMarker, type MapRoute, type MapTone } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { fmtDur, fmtKm, getRoutes, reversePlace, searchPlaces, type LngLat, type Place, type Profile, type RouteResult, type RouteStep } from '@/lib/routing';
 import { useToast } from '@/lib/toast';
@@ -110,6 +110,29 @@ const PROFILES: { id: Profile; label: string; icon: LucideIcon }[] = [
 
 export function RoutePanel({ rp }: { rp: RoutePlanner }) {
   const toast = useToast();
+  const [locating, setLocating] = useState(false);
+  /** Tarayıcıdan konumu al, adresini bulup başlangıca yaz. */
+  const locateMe = () => {
+    if (!navigator.geolocation) { toast({ title: 'Tarayıcın konum paylaşmayı desteklemiyor', tone: 'danger' }); return; }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const c: LngLat = [pos.coords.longitude, pos.coords.latitude];
+        const p = await reversePlace(c).catch(() => null);
+        rp.placeAt('start', { ...(p ?? { id: c.join(','), name: 'Konumum', detail: '', coord: c }), coord: c, kind: 'Konum' });
+        setLocating(false);
+      },
+      (err) => {
+        setLocating(false);
+        toast({
+          title: err.code === err.PERMISSION_DENIED ? 'Konum izni verilmedi' : 'Konum alınamadı',
+          message: err.code === err.PERMISSION_DENIED ? 'Tarayıcının adres çubuğundaki konum simgesinden izin verebilirsin.' : 'Biraz sonra yeniden dene ya da adres yaz.',
+          tone: 'danger',
+        });
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
+    );
+  };
   const [allSteps, setAllSteps] = useState(false);
   const [drag, setDrag] = useState<number | null>(null);
   const r = rp.results[rp.active];
@@ -150,6 +173,11 @@ export function RoutePanel({ rp }: { rp: RoutePlanner }) {
               <PlaceInput place={s.place} onChange={(p) => rp.setPlace(i, p)}
                 placeholder={i === 0 ? 'Başlangıç noktası' : i === n - 1 ? 'Varış noktası' : 'Ara durak (ör. Edirne)'} />
               <div className="flex shrink-0 items-center">
+                {i === 0 && (
+                  <IconBtn label="Konumumu kullan" onClick={locateMe}>
+                    {locating ? <Loader2 className="size-3.5 animate-spin" /> : <LocateFixed className="size-3.5" strokeWidth={1.75} />}
+                  </IconBtn>
+                )}
                 <IconBtn label="Haritada seç" active={rp.pickIdx === i} onClick={() => rp.setPickIdx(rp.pickIdx === i ? null : i)}><Crosshair className="size-3.5" strokeWidth={1.75} /></IconBtn>
                 {(n > 2 || s.place) && <IconBtn label={n > 2 ? 'Noktayı kaldır' : 'Temizle'} onClick={() => rp.removeStop(i)}><X className="size-3.5" strokeWidth={1.75} /></IconBtn>}
                 {n > 2 && <GripVertical aria-hidden className="size-3.5 cursor-grab text-label-tertiary opacity-0 group-hover:opacity-100" />}
@@ -179,6 +207,11 @@ export function RoutePanel({ rp }: { rp: RoutePlanner }) {
       {!r && !rp.loading && !rp.error && (
         <div className="flex flex-col gap-3 p-4">
           <p className="text-footnote text-label-secondary">Adres yaz ya da haritaya tıkla: ilk tıklama başlangıcı, ikincisi varışı belirler. Ara durak eklemek için "Ara durak ekle"ye bas.</p>
+          {!rp.stops[0]?.place && (
+            <Button size="sm" variant="gray" icon={locating ? Loader2 : LocateFixed} onClick={locateMe} disabled={locating}>
+              {locating ? 'Konum alınıyor' : 'Konumumdan başla'}
+            </Button>
+          )}
           <div className="flex flex-col gap-1.5">
             <span className="text-caption1 font-medium text-label-tertiary">Örnekler</span>
             {EXAMPLES.map((ex, i) => (
@@ -309,6 +342,7 @@ export function PlaceInput({ place, onChange, placeholder, big, onClear }: { pla
   const [items, setItems] = useState<Place[]>([]);
   const [busy, setBusy] = useState(false);
   const [hi, setHi] = useState(0);
+  const [focused, setFocused] = useState(false);
   const typed = useRef(false);
 
   // Dışarıdan (haritaya tıklama, örnek, ters çevirme) gelen değeri göster
@@ -327,11 +361,11 @@ export function PlaceInput({ place, onChange, placeholder, big, onClear }: { pla
   const choose = (p: Place) => { onChange(p); setOpen(false); };
 
   return (
-    <div className="relative min-w-0 flex-1">
+    <div className="esk-mq-host relative min-w-0 flex-1">
       <input value={text} placeholder={placeholder} aria-label={placeholder} aria-expanded={open} aria-autocomplete="list"
         onChange={(e) => { typed.current = true; setText(e.target.value); if (!e.target.value) onChange(null); }}
-        onFocus={(e) => { e.target.select(); if (items.length) setOpen(true); }}
-        onBlur={() => setTimeout(() => setOpen(false), 150)}
+        onFocus={(e) => { setFocused(true); e.target.select(); if (items.length) setOpen(true); }}
+        onBlur={() => { setFocused(false); setTimeout(() => setOpen(false), 150); }}
         onKeyDown={(e) => {
           if (!open || !items.length) return;
           if (e.key === 'ArrowDown') { e.preventDefault(); setHi((h) => (h + 1) % items.length); }
@@ -340,7 +374,14 @@ export function PlaceInput({ place, onChange, placeholder, big, onClear }: { pla
           if (e.key === 'Escape') setOpen(false);
         }}
         className={cn('w-full rounded-md border bg-bg-grouped-secondary text-subheadline shadow-sm outline-none placeholder:text-label-tertiary focus:border-accent focus:ring-3 focus:ring-accent/15',
-          big ? 'h-9 border-separator pr-8 pl-8 backdrop-blur-sm' : 'h-8 border-border-strong px-2.5 pr-7')} />
+          big ? 'h-9 border-separator pr-8 pl-8 backdrop-blur-sm' : 'h-8 border-border-strong px-2.5 pr-7',
+          // Odakta değilken yazıyı üstteki kayan katman gösterir.
+          !focused && text && 'text-transparent')} />
+      {!focused && text && (
+        <span aria-hidden className={cn('pointer-events-none absolute inset-y-px flex items-center text-subheadline', big ? 'right-8 left-8' : 'right-7 left-[11px]')}>
+          <Marquee trigger="parent">{text}</Marquee>
+        </span>
+      )}
       {big && <Search className="pointer-events-none absolute top-2.5 left-2.5 size-4 text-label-tertiary" strokeWidth={1.75} />}
       {busy ? <Loader2 className={cn('absolute right-2 size-4 animate-spin text-label-tertiary', big ? 'top-2.5' : 'top-2')} />
         : big && text && <button type="button" aria-label="Aramayı temizle" onClick={() => { setText(''); setItems([]); onChange(null); onClear?.(); }}
@@ -353,7 +394,7 @@ export function PlaceInput({ place, onChange, placeholder, big, onClear }: { pla
                 className={cn('flex w-full items-start gap-2 rounded-xs px-2 py-1.5 text-left', i === hi && 'bg-fill-tertiary')}>
                 <MapPin className="mt-0.5 size-3.5 shrink-0 text-label-tertiary" strokeWidth={1.75} />
                 <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-1.5"><span className="truncate text-subheadline">{p.name}</span>
+                  <span className="flex items-center gap-1.5"><Marquee className="text-subheadline">{p.name}</Marquee>
                     {p.kind && <span className="shrink-0 rounded-xs bg-fill-tertiary px-1 text-caption2 text-label-secondary">{p.kind}</span>}</span>
                   {p.detail && <span className="block truncate text-caption1 text-label-secondary">{p.detail}</span>}
                 </span>

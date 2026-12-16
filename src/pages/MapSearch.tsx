@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Flag, MapPin, Navigation, Plus, X } from 'lucide-react';
-import { BrandLoader, Button } from '@/components/ui';
+import { BrandLoader, Button, Marquee } from '@/components/ui';
 import { fetchBoundary, fmtArea, hasArea, type Boundary } from '@/lib/geoArea';
 import type { Place } from '@/lib/routing';
 import { PlaceInput } from './RoutePlanner';
@@ -42,10 +42,10 @@ export function MapSearch({ found, onPick, onRoute }: {
             <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-md bg-accent-tint text-accent"><MapPin className="size-4" strokeWidth={1.75} /></span>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
-                <h3 className="truncate text-headline font-semibold">{p.name}</h3>
+                <h3 className="min-w-0 text-headline font-semibold"><Marquee>{p.name}</Marquee></h3>
                 {p.kind && <span className="shrink-0 rounded-xs bg-fill-tertiary px-1.5 py-px text-caption2 font-medium text-label-secondary">{p.kind}</span>}
               </div>
-              {p.detail && <p className="truncate text-footnote text-label-secondary">{p.detail}</p>}
+              {p.detail && <p className="text-footnote text-label-secondary"><Marquee>{p.detail}</Marquee></p>}
             </div>
             <button type="button" aria-label="Sonucu kapat" onClick={() => onPick(null)} className="grid size-6 shrink-0 place-items-center rounded-xs text-label-tertiary hover:bg-fill-tertiary hover:text-label"><X className="size-3.5" strokeWidth={1.75} /></button>
           </div>

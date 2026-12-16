@@ -393,7 +393,7 @@ export function GeoMap({
               className={cn('group absolute top-0 left-0 grid place-items-center hover:z-30', active ? 'z-20' : 'z-10')}
               style={{ transform: `translate(${p.x}px, ${p.y}px) translate(-50%, -50%)` }}>
               {/* Üstüne gelince ad ipucu (seçiliyken kart/panel zaten gösterir) */}
-              {!active && !m.label && (
+              {!active && (!m.label || m.icon) && (
                 <span className="pointer-events-none absolute bottom-full left-1/2 mb-2 -translate-x-1/2 rounded-md bg-label px-2 py-1 text-caption1 font-medium whitespace-nowrap text-bg opacity-0 shadow-md transition-opacity duration-150 group-hover:opacity-100">
                   {m.title}{m.subtitle && <span className="ml-1.5 font-normal opacity-70">{m.subtitle}</span>}
                 </span>
@@ -417,6 +417,11 @@ export function GeoMap({
                   <span className={cn('relative grid size-7 place-items-center rounded-full text-white shadow-md ring-2 ring-white transition-transform', t.dot, active && 'scale-125')}>
                     <m.icon className="size-3.5" strokeWidth={2} />
                   </span>
+                  {/* İkonlu işaretçide etiket (ör. plaka) dairenin altında */}
+                  {m.label && (
+                    <span className={cn('pointer-events-none absolute top-full left-1/2 mt-1 -translate-x-1/2 rounded-xs px-1.5 py-px font-mono text-[10.5px] leading-4 font-semibold whitespace-nowrap shadow-sm ring-1 ring-black/5',
+                      active ? t.pill : 'bg-bg-grouped-secondary/95 text-label')}>{m.label}</span>
+                  )}
                 </span>
               ) : m.label ? (
                 <span className={cn('rounded-md px-2 py-0.5 text-caption1 font-semibold whitespace-nowrap shadow-md ring-2 ring-bg-grouped-secondary transition-transform tabular-nums',

@@ -323,3 +323,25 @@
   .esk-loader .esk-fx { display: none; }
   .esk-loader .esk-base { opacity: 1 !important; animation: esk-breathe 1.6s ease-in-out infinite !important; }
 }
+
+/* Marquee: taşan tek satır yazı, üstüne gelince kayar */
+.esk-mq.is-over {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent);
+}
+.esk-mq.is-over.is-self:hover,
+.esk-mq-host:hover .esk-mq.is-over {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 12px, #000 calc(100% - 12px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 12px, #000 calc(100% - 12px), transparent);
+}
+.esk-mq.is-over.is-self:hover > .esk-mq-in,
+.esk-mq-host:hover .esk-mq.is-over > .esk-mq-in {
+  animation: esk-mq var(--mq-dur, 4s) ease-in-out 0.25s infinite alternate;
+}
+@keyframes esk-mq {
+  0%, 15% { transform: translateX(0); }
+  85%, 100% { transform: translateX(var(--mq-dx, 0)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .esk-mq-in { animation: none !important; }
+}
