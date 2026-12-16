@@ -89,67 +89,84 @@ type Series = { name: string; data: number[]; color?: string };
 export function LineChart({ labels, series, height = 240, format = (v: number) => v.toLocaleString('tr-TR'), area = true }: { labels: string[]; series: Series[]; height?: number; format?: (v: number) => string; area?: boolean }) {
   const gid = useId();
   const [hover, setHover] = useState<number | null>(null);
-  const W = 640, H = height, pl = 44, pr = 8, pt = 10, pb = 26;
+  // Çizim alanı yatayda esner (preserveAspectRatio="none"); yazılar esnemesin diye SVG dışında, HTML olarak durur.
+  const XL = 22; // alt etiket şeridi (px)
+  const W = 640, H = height - XL, pl = 6, pr = 6, pt = 10, pb = 2;
   const max = niceMax(Math.max(...series.flatMap((s) => s.data)));
   const x = (i: number) => pl + (i / (labels.length - 1)) * (W - pl - pr);
   const y = (v: number) => pt + (1 - v / max) * (H - pt - pb);
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((t) => t * max);
   const step = Math.ceil(labels.length / 8);
+  const pct = (i: number) => `${(x(i) / W) * 100}%`;
 
   return (
-    <div className="relative">
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" style={{ height }} preserveAspectRatio="none"
-        onMouseLeave={() => setHover(null)}
-        onMouseMove={(e) => {
-          const r = e.currentTarget.getBoundingClientRect();
-          const px = ((e.clientX - r.left) / r.width) * W;
-          setHover(Math.max(0, Math.min(labels.length - 1, Math.round(((px - pl) / (W - pl - pr)) * (labels.length - 1)))));
-        }}>
-        <defs>
-          {series.map((s, i) => (
-            <linearGradient key={i} id={`${gid}-${i}`} x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0" stopColor={s.color ?? seriesColors[i]} stopOpacity="0.1" />
-              <stop offset="1" stopColor={s.color ?? seriesColors[i]} stopOpacity="0" />
-            </linearGradient>
-          ))}
-        </defs>
+    <div className="flex">
+      {/* Sol: değer ekseni */}
+      <div aria-hidden className="relative w-11 shrink-0" style={{ height: H }}>
         {ticks.map((t) => (
-          <g key={t}>
-            <line x1={pl} x2={W - pr} y1={y(t)} y2={y(t)} stroke="var(--separator)" strokeOpacity={t === 0 ? 1 : 0.6} strokeWidth="1" vectorEffect="non-scaling-stroke" />
-            <text x={pl - 8} y={y(t) + 4} textAnchor="end" className="fill-label-tertiary text-[11px] tabular-nums">{compactNum(t)}</text>
-          </g>
+          <span key={t} className="absolute right-2 -translate-y-1/2 text-caption2 text-label-tertiary tabular-nums" style={{ top: y(t) }}>{compactNum(t)}</span>
         ))}
-        {labels.map((l, i) => i % step === 0 && <text key={i} x={x(i)} y={H - 6} textAnchor="middle" className="fill-label-tertiary text-[11px]">{l}</text>)}
-        {series.map((s, si) => {
-          const pts = s.data.map((v, i) => [x(i), y(v)] as [number, number]);
-          const d = smoothPath(pts);
-          const c = s.color ?? seriesColors[si];
-          return (
-            <g key={s.name}>
-              {area && si === 0 && <path d={`${d} L${x(s.data.length - 1)},${y(0)} L${x(0)},${y(0)} Z`} fill={`url(#${gid}-${si})`} />}
-              <path d={d} fill="none" stroke={c} strokeWidth={si === 0 ? 2 : 1.5} strokeLinecap="round" vectorEffect="non-scaling-stroke" strokeDasharray={si > 0 ? '4 4' : undefined} />
-            </g>
-          );
-        })}
-        {hover != null && <line x1={x(hover)} x2={x(hover)} y1={pt} y2={H - pb} stroke="var(--label-quaternary)" strokeWidth="1" vectorEffect="non-scaling-stroke" />}
-      </svg>
-      {hover != null && series.map((s, si) => (
-        <span key={s.name} className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-bg-grouped-secondary"
-          style={{ left: `${(x(hover) / W) * 100}%`, top: (y(s.data[hover]!) / H) * height, background: s.color ?? seriesColors[si] }} />
-      ))}
-      {hover != null && (
-        <div className="glass pointer-events-none absolute top-0 z-10 min-w-36 -translate-x-1/2 rounded-md px-3 py-2"
-          style={{ left: `clamp(80px, ${(x(hover) / W) * 100}%, calc(100% - 80px))` }}>
-          <p className="text-caption1 text-label-secondary">{labels[hover]}</p>
-          {series.map((s, si) => (
-            <p key={s.name} className="flex items-center gap-2 text-footnote">
-              <span className="size-2 rounded-full" style={{ background: s.color ?? seriesColors[si] }} />
-              <span className="flex-1 text-label-secondary">{s.name}</span>
-              <span className="font-semibold tabular-nums">{format(s.data[hover]!)}</span>
-            </p>
+      </div>
+
+      <div className="relative min-w-0 flex-1">
+        <svg viewBox={`0 0 ${W} ${H}`} className="block w-full" style={{ height: H }} preserveAspectRatio="none"
+          onMouseLeave={() => setHover(null)}
+          onMouseMove={(e) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            const px = ((e.clientX - r.left) / r.width) * W;
+            setHover(Math.max(0, Math.min(labels.length - 1, Math.round(((px - pl) / (W - pl - pr)) * (labels.length - 1)))));
+          }}>
+          <defs>
+            {series.map((s, i) => (
+              <linearGradient key={i} id={`${gid}-${i}`} x1="0" x2="0" y1="0" y2="1">
+                <stop offset="0" stopColor={s.color ?? seriesColors[i]} stopOpacity="0.1" />
+                <stop offset="1" stopColor={s.color ?? seriesColors[i]} stopOpacity="0" />
+              </linearGradient>
+            ))}
+          </defs>
+          {ticks.map((t) => (
+            <line key={t} x1={0} x2={W} y1={y(t)} y2={y(t)} stroke="var(--separator)" strokeOpacity={t === 0 ? 1 : 0.6} strokeWidth="1" vectorEffect="non-scaling-stroke" />
+          ))}
+          {series.map((s, si) => {
+            const pts = s.data.map((v, i) => [x(i), y(v)] as [number, number]);
+            const d = smoothPath(pts);
+            const c = s.color ?? seriesColors[si];
+            return (
+              <g key={s.name}>
+                {area && si === 0 && <path d={`${d} L${x(s.data.length - 1)},${y(0)} L${x(0)},${y(0)} Z`} fill={`url(#${gid}-${si})`} />}
+                <path d={d} fill="none" stroke={c} strokeWidth={si === 0 ? 2 : 1.5} strokeLinecap="round" vectorEffect="non-scaling-stroke" strokeDasharray={si > 0 ? '4 4' : undefined} />
+              </g>
+            );
+          })}
+          {hover != null && <line x1={x(hover)} x2={x(hover)} y1={pt} y2={H - pb} stroke="var(--label-quaternary)" strokeWidth="1" vectorEffect="non-scaling-stroke" />}
+        </svg>
+
+        {/* Alt: ay etiketleri */}
+        <div aria-hidden className="relative" style={{ height: XL }}>
+          {labels.map((l, i) => i % step === 0 && (
+            <span key={i} className={cn('absolute top-1.5 text-caption2 whitespace-nowrap text-label-tertiary', i === 0 ? '' : i === labels.length - 1 ? '-translate-x-full' : '-translate-x-1/2')}
+              style={{ left: pct(i) }}>{l}</span>
           ))}
         </div>
-      )}
+
+        {hover != null && series.map((s, si) => (
+          <span key={s.name} className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-bg-grouped-secondary"
+            style={{ left: pct(hover), top: y(s.data[hover]!), background: s.color ?? seriesColors[si] }} />
+        ))}
+        {hover != null && (
+          <div className="glass pointer-events-none absolute top-0 z-10 min-w-36 -translate-x-1/2 rounded-md px-3 py-2"
+            style={{ left: `clamp(80px, ${pct(hover)}, calc(100% - 80px))` }}>
+            <p className="text-caption1 text-label-secondary">{labels[hover]}</p>
+            {series.map((s, si) => (
+              <p key={s.name} className="flex items-center gap-2 text-footnote">
+                <span className="size-2 rounded-full" style={{ background: s.color ?? seriesColors[si] }} />
+                <span className="flex-1 text-label-secondary">{s.name}</span>
+                <span className="font-semibold tabular-nums">{format(s.data[hover]!)}</span>
+              </p>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
