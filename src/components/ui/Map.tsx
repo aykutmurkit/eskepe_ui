@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { GeoJSONSource, Map as MLMap } from 'maplibre-gl';
-import { Box, Compass, Globe, LocateFixed, MapPin, Minus, Plus, TriangleAlert, X, type LucideIcon } from 'lucide-react';
+import { Box, Check, Compass, Crosshair, Globe, Info, LocateFixed, MapPin, Minus, Plus, TriangleAlert, X, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { useTheme } from '@/lib/theme';
 
@@ -70,6 +70,17 @@ function addBuildings(map: MLMap, theme: 'light' | 'dark', visible: boolean) {
   }, firstSymbol);
 }
 
+/**
+ * Kendi katmanlarımızın ekleneceği yer: altlık haritanın son çizgi/dolgu katmanından sonraki ilk yazı katmanı.
+ * (Koyu stilde ilk yazı katmanı yollardan önce gelir; ona göre eklemek izi yolların altında bırakır.)
+ */
+function overlayBefore(map: MLMap): string | undefined {
+  const ls = map.getStyle().layers ?? [];
+  let last = -1;
+  ls.forEach((l, i) => { if (!l.id.startsWith('esk-') && (l.type === 'line' || l.type === 'fill')) last = i; });
+  return ls.slice(last + 1).find((l) => l.type === 'symbol' && !l.id.startsWith('esk-'))?.id;
+}
+
 const ROUTE_SRC = 'esk-routes';
 /** Rotaları tek bir GeoJSON kaynağına yazar; katmanlar yoksa ekler. */
 function syncRoutes(map: MLMap, routes: MapRoute[]) {
@@ -84,7 +95,7 @@ function syncRoutes(map: MLMap, routes: MapRoute[]) {
   const src = map.getSource(ROUTE_SRC) as GeoJSONSource | undefined;
   if (src) { src.setData(data); return; }
   map.addSource(ROUTE_SRC, { type: 'geojson', data });
-  const before = map.getStyle().layers?.find((l) => l.type === 'symbol')?.id;
+  const before = overlayBefore(map);
   map.addLayer({ id: 'esk-routes-alt-casing', type: 'line', source: ROUTE_SRC, filter: ['==', ['get', 'kind'], 'alt'],
     layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 7, 'line-opacity': 0.8 } }, before);
   map.addLayer({ id: 'esk-routes-alt', type: 'line', source: ROUTE_SRC, filter: ['==', ['get', 'kind'], 'alt'],
@@ -105,7 +116,7 @@ function syncArea(map: MLMap, area: MapArea | null) {
   const src = map.getSource(AREA_SRC) as GeoJSONSource | undefined;
   if (src) { src.setData(data as never); return; }
   map.addSource(AREA_SRC, { type: 'geojson', data: data as never });
-  const before = map.getStyle().layers?.find((l) => l.type === 'symbol')?.id;
+  const before = overlayBefore(map);
   map.addLayer({ id: 'esk-area-fill', type: 'fill', source: AREA_SRC, paint: { 'fill-color': accent, 'fill-opacity': 0.1 } }, before);
   map.addLayer({ id: 'esk-area-casing', type: 'line', source: AREA_SRC, layout: { 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 4.5, 'line-opacity': 0.85 } }, before);
   map.addLayer({ id: 'esk-area-line', type: 'line', source: AREA_SRC, layout: { 'line-join': 'round' }, paint: { 'line-color': accent, 'line-width': 2.2 } }, before);
@@ -137,7 +148,7 @@ function syncHex(map: MLMap, geo: HexGeo | null, extrude: boolean) {
   if (src) src.setData(data);
   else {
     map.addSource(HEX_SRC, { type: 'geojson', data });
-    const before = map.getStyle().layers?.find((l) => l.type === 'symbol')?.id;
+    const before = overlayBefore(map);
     map.addLayer({ id: 'esk-hex-fill', type: 'fill', source: HEX_SRC, paint: { 'fill-color': color, 'fill-opacity': 0.55 } }, before);
     map.addLayer({ id: 'esk-hex-line', type: 'line', source: HEX_SRC, paint: { 'line-color': '#ffffff', 'line-width': 0.6, 'line-opacity': 0.5 } }, before);
     map.addLayer({ id: 'esk-hex-3d', type: 'fill-extrusion', source: HEX_SRC,
@@ -181,7 +192,7 @@ const NO_ROUTES: MapRoute[] = [];
 export function GeoMap({
   initial, markers = NO_MARKERS, selected, onSelect, presets, height = 420, buildings = true, globe: globeInit = false, className, flyZoom,
   routes = NO_ROUTES, popup = true, bare = false, flyOffset = [0, 60], insetRight = 0, density = null,
-  fit = null, fitPadding, onMapClick, onRouteClick, picking = false, area = null,
+  fit = null, fitPadding, onMapClick, onRouteClick, picking = false, area = null, follow = null, onUserPan, panTo = null,
 }: {
   initial: MapCamera; markers?: MapMarker[]; selected?: string | null; onSelect?: (id: string | null) => void;
   presets?: MapPreset[]; height?: number | string; buildings?: boolean; globe?: boolean; className?: string;
@@ -209,6 +220,12 @@ export function GeoMap({
   picking?: boolean;
   /** Vurgulanan alan (sınır); null ise gizli. */
   area?: MapArea | null;
+  /** Verilirse kamera bu noktayı izler (ör. geçmiş oynatmada araç). */
+  follow?: [number, number] | null;
+  /** Kullanıcı haritayı elle sürükleyince (ör. takibi bırakmak için). */
+  onUserPan?: () => void;
+  /** key değişince yakınlığı koruyarak bu noktaya kayar (gerekirse biraz yakınlaşır). */
+  panTo?: { key: string; at: [number, number] } | null;
 }) {
   const { resolved } = useTheme();
   const box = useRef<HTMLDivElement>(null);
@@ -225,8 +242,14 @@ export function GeoMap({
   const [preset, setPreset] = useState(presets?.[0]?.label);
   const [hexGeo, setHexGeo] = useState<HexGeo | null>(null);
   const [hexHover, setHexHover] = useState<{ x: number; y: number; v: number } | null>(null);
-  const opts = useRef({ is3d, isGlobe, theme: resolved, markers, onSelect, routes, flyZoom, flyOffset, hexGeo, extrude: !!density?.extrude, onMapClick, onRouteClick, area });
-  opts.current = { is3d, isGlobe, theme: resolved, markers, onSelect, routes, flyZoom, flyOffset, hexGeo, extrude: !!density?.extrude, onMapClick, onRouteClick, area };
+  // İmlecin altındaki konum (sağ altta gösterilir); tıklayınca panoya kopyalanır.
+  const [ptr, setPtr] = useState<{ lng: number; lat: number } | null>(null);
+  const [copied, setCopied] = useState(false);
+  const copiedT = useRef<ReturnType<typeof setTimeout>>(undefined);
+  // Tıklanan noktalarda kısa süre kalan kırmızı imleç izi.
+  const [marks, setMarks] = useState<{ id: number; lng: number; lat: number }[]>([]);
+  const opts = useRef({ is3d, isGlobe, theme: resolved, markers, onSelect, routes, flyZoom, flyOffset, hexGeo, extrude: !!density?.extrude, onMapClick, onRouteClick, area, onUserPan });
+  opts.current = { is3d, isGlobe, theme: resolved, markers, onSelect, routes, flyZoom, flyOffset, hexGeo, extrude: !!density?.extrude, onMapClick, onRouteClick, area, onUserPan };
 
   const project = useCallback(() => {
     const map = mapRef.current;
@@ -270,12 +293,29 @@ export function GeoMap({
         project();
       });
       m.on('move', project);
+      m.on('dragstart', () => opts.current.onUserPan?.());
       for (const id of ['esk-hex-fill', 'esk-hex-3d']) {
         m.on('mousemove', id, (e) => { const v = e.features?.[0]?.properties?.v; if (v != null) setHexHover({ x: e.point.x, y: e.point.y, v: Number(v) }); });
         m.on('mouseleave', id, () => setHexHover(null));
       }
       m.on('resize', project);
+      // İmleç konumu: kare başına bir kez güncelle.
+      let raf = 0;
+      m.on('mousemove', (e) => {
+        cancelAnimationFrame(raf);
+        raf = requestAnimationFrame(() => setPtr({ lng: e.lngLat.lng, lat: e.lngLat.lat }));
+      });
+      m.getCanvas().addEventListener('mouseleave', () => { cancelAnimationFrame(raf); setPtr(null); });
       m.on('click', (e) => {
+        const mk = { id: Date.now() + Math.random(), lng: e.lngLat.lng, lat: e.lngLat.lat };
+        setMarks((x) => [...x.slice(-4), mk]);
+        setTimeout(() => setMarks((x) => x.filter((y) => y !== mk)), 3400);
+        // Tıklanan noktanın koordinatını panoya kopyala (enlem, boylam: haritalara yapıştırılabilir biçim).
+        const txt = `${e.lngLat.lat.toFixed(6)}, ${e.lngLat.lng.toFixed(6)}`;
+        navigator.clipboard?.writeText(txt).then(() => {
+          setCopied(true); clearTimeout(copiedT.current);
+          copiedT.current = setTimeout(() => setCopied(false), 1400);
+        }).catch(() => {});
         opts.current.onSelect?.(null);
         const alt = m.getLayer('esk-routes-alt') ? m.queryRenderedFeatures([[e.point.x - 6, e.point.y - 6], [e.point.x + 6, e.point.y + 6]], { layers: ['esk-routes-alt'] })[0] : undefined;
         if (alt) { opts.current.onRouteClick?.(String(alt.properties?.id)); return; }
@@ -314,6 +354,24 @@ export function GeoMap({
   }, [fit?.key, ready]);
 
   useEffect(() => { const c = mapRef.current?.getCanvas(); if (c) c.style.cursor = picking ? 'crosshair' : ''; }, [picking, ready]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready || !panTo) return;
+    // Sağdaki panel ve alttaki oynatma çubuğunun altında kalmasın diye görünen alanın ortasına.
+    map.easeTo({ center: panTo.at, zoom: Math.max(map.getZoom(), 13), duration: 700, offset: [-insetRight / 2, -50] });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [panTo?.key, ready]);
+
+  /* Takip: kamera noktayı yumuşakça izler (sık güncellemede her çağrı bir öncekini devralır). */
+  const followed = useRef(false);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready || !follow) { followed.current = false; return; }
+    // İlk takipte yakınlaş, sonra yalnızca merkezi kaydır.
+    if (!followed.current) { followed.current = true; map.easeTo({ center: follow, zoom: Math.max(map.getZoom(), 14), duration: 700 }); return; }
+    if (!map.isZooming()) map.easeTo({ center: follow, duration: 250, easing: (x) => x });
+  }, [follow?.[0], follow?.[1], ready]);
 
   /* Yoğunluk: noktaları H3 peteklerine topla (h3-js yalnızca gerekince yüklenir). */
   useEffect(() => {
@@ -371,7 +429,7 @@ export function GeoMap({
         </div>
       )}
 
-      <div className={cn('relative isolate overflow-hidden bg-bg-grouped', !bare && 'rounded-lg border border-separator')} style={{ height }}>
+      <div className={cn('esk-geomap relative isolate overflow-hidden bg-bg-grouped', !bare && 'rounded-lg border border-separator')} style={{ height }}>
         {/* maplibre-gl.css kapsayıcıya position: relative verir; satır içi stil onu ezer. */}
         <div ref={box} style={{ position: 'absolute', inset: 0 }} />
 
@@ -454,6 +512,20 @@ export function GeoMap({
           </div>
         )}
 
+        {/* Tıklama izi: imlecin kırmızı kopyası 2 sn kalır, sonra yavaşça söner */}
+        {ready && mapRef.current && marks.map((k) => {
+          const p = mapRef.current!.project([k.lng, k.lat]);
+          return (
+            <svg key={k.id} aria-hidden viewBox="0 0 28 28" className="esk-click-mark pointer-events-none absolute top-0 left-0 z-20 size-7"
+              style={{ transform: `translate(${p.x - 14}px, ${p.y - 14}px)` }}>
+              <g fill="none" strokeLinecap="round">
+                <g stroke="white" strokeWidth={4} strokeOpacity={0.95}><path d="M14 2.5v6.5M14 19v6.5M2.5 14h6.5M19 14h6.5" /><circle cx="14" cy="14" r="3.4" /></g>
+                <g stroke="#EF4444" strokeWidth={1.9}><path d="M14 2.5v6.5M14 19v6.5M2.5 14h6.5M19 14h6.5" /><circle cx="14" cy="14" r="3.4" /></g>
+              </g>
+            </svg>
+          );
+        })}
+
         {/* Petek ipucu */}
         {hexHover && (
           <div className="pointer-events-none absolute top-0 left-0 z-30 rounded-md bg-label px-2 py-1 text-caption1 font-medium whitespace-nowrap text-bg shadow-md tabular-nums"
@@ -489,9 +561,31 @@ export function GeoMap({
               <span className="text-label-quaternary">·</span><span className="tabular-nums">z{cam.zoom.toFixed(1)}</span>
               {cam.pitch > 1 && <><span className="text-label-quaternary">·</span><span className="text-accent tabular-nums">3B {Math.round(cam.pitch)}°</span></>}
             </div>
-            <div style={{ right: 12 + insetRight }} className="absolute bottom-3 z-30 rounded-xs transition-[right] duration-200 bg-bg-grouped-secondary/80 px-1.5 py-0.5 text-caption2 text-label-secondary backdrop-blur-sm">
-              <a href="https://openfreemap.org" target="_blank" rel="noreferrer" className="hover:text-label">OpenFreeMap</a>{' '}
-              <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="hover:text-label">© OpenStreetMap</a>
+            {/* Sağ alt: imlecin konumu (tıklayınca kopyalanır) + atıf düğmesi */}
+            <div style={{ right: 12 + insetRight }} className="absolute bottom-3 z-30 flex items-center gap-1.5 transition-[right] duration-200">
+              {(ptr || copied) && (
+                <div aria-live="polite"
+                  className={cn('pointer-events-none flex h-6 items-center gap-1.5 rounded-md border px-2 font-mono text-caption2 shadow-sm backdrop-blur-sm transition-colors duration-200 max-sm:hidden',
+                    copied ? 'border-transparent bg-success text-white' : 'border-separator bg-bg-grouped-secondary/90 text-label-secondary')}>
+                  {copied ? <Check className="size-3" strokeWidth={2.5} /> : <Crosshair className="size-3 text-accent" strokeWidth={2} />}
+                  {copied ? <span className="font-sans font-medium">Konum kopyalandı</span> : ptr && (
+                    <>
+                      <span className="text-label tabular-nums">{ptr.lat.toFixed(5)}, {ptr.lng.toFixed(5)}</span>
+                      <span className="text-label-quaternary">·</span><span className="font-sans text-label-tertiary">tıkla, kopyala</span>
+                    </>
+                  )}
+                </div>
+              )}
+              {/* Atıf: OpenStreetMap lisansı gereği sayfada kalır; yalnızca üstüne gelince açılır. */}
+              <div className="group relative">
+                <button type="button" aria-label="Harita verisi kaynağı" className="grid size-6 place-items-center rounded-full border border-separator bg-bg-grouped-secondary/90 text-label-tertiary shadow-sm backdrop-blur-sm hover:text-label">
+                  <Info className="size-3.5" strokeWidth={1.75} />
+                </button>
+                <div className="invisible absolute right-0 bottom-full mb-1.5 rounded-md border border-separator bg-bg-grouped-secondary px-2 py-1 text-caption2 whitespace-nowrap text-label-secondary opacity-0 shadow-md transition-opacity group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100">
+                  <a href="https://openfreemap.org" target="_blank" rel="noreferrer" className="hover:text-label">OpenFreeMap</a>{' '}
+                  <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="hover:text-label">© OpenStreetMap</a>
+                </div>
+              </div>
             </div>
           </>
         )}
