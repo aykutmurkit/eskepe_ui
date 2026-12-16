@@ -192,7 +192,7 @@ const NO_ROUTES: MapRoute[] = [];
 export function GeoMap({
   initial, markers = NO_MARKERS, selected, onSelect, presets, height = 420, buildings = true, globe: globeInit = false, className, flyZoom,
   routes = NO_ROUTES, popup = true, bare = false, flyOffset = [0, 60], insetRight = 0, density = null,
-  fit = null, fitPadding, onMapClick, onRouteClick, picking = false, area = null, follow = null, onUserPan, panTo = null,
+  fit = null, fitPadding, onMapClick, onRouteClick, picking = false, area = null, follow = null, onUserPan, panTo = null, onMap, clickTools = true,
 }: {
   initial: MapCamera; markers?: MapMarker[]; selected?: string | null; onSelect?: (id: string | null) => void;
   presets?: MapPreset[]; height?: number | string; buildings?: boolean; globe?: boolean; className?: string;
@@ -226,6 +226,10 @@ export function GeoMap({
   onUserPan?: () => void;
   /** key değişince yakınlığı koruyarak bu noktaya kayar (gerekirse biraz yakınlaşır). */
   panTo?: { key: string; at: [number, number] } | null;
+  /** Harita (ve her stil yüklenişinde yeniden) hazır olunca MapLibre örneği; kaldırılırken null. Çizim gibi eklentiler için. */
+  onMap?: (map: MLMap | null) => void;
+  /** false: tıklamada koordinat kopyalama ve tıklama izi kapalı (ör. çizim yaparken). */
+  clickTools?: boolean | (() => boolean);
 }) {
   const { resolved } = useTheme();
   const box = useRef<HTMLDivElement>(null);
@@ -248,8 +252,8 @@ export function GeoMap({
   const copiedT = useRef<ReturnType<typeof setTimeout>>(undefined);
   // Tıklanan noktalarda kısa süre kalan kırmızı imleç izi.
   const [marks, setMarks] = useState<{ id: number; lng: number; lat: number }[]>([]);
-  const opts = useRef({ is3d, isGlobe, theme: resolved, markers, onSelect, routes, flyZoom, flyOffset, hexGeo, extrude: !!density?.extrude, onMapClick, onRouteClick, area, onUserPan });
-  opts.current = { is3d, isGlobe, theme: resolved, markers, onSelect, routes, flyZoom, flyOffset, hexGeo, extrude: !!density?.extrude, onMapClick, onRouteClick, area, onUserPan };
+  const opts = useRef({ is3d, isGlobe, theme: resolved, markers, onSelect, routes, flyZoom, flyOffset, hexGeo, extrude: !!density?.extrude, onMapClick, onRouteClick, area, onUserPan, onMap, clickTools });
+  opts.current = { is3d, isGlobe, theme: resolved, markers, onSelect, routes, flyZoom, flyOffset, hexGeo, extrude: !!density?.extrude, onMapClick, onRouteClick, area, onUserPan, onMap, clickTools };
 
   const project = useCallback(() => {
     const map = mapRef.current;
@@ -291,6 +295,7 @@ export function GeoMap({
         syncHex(m, o.hexGeo, o.extrude);
         setReady(true);
         project();
+        o.onMap?.(m);
       });
       m.on('move', project);
       m.on('dragstart', () => opts.current.onUserPan?.());
@@ -307,6 +312,8 @@ export function GeoMap({
       });
       m.getCanvas().addEventListener('mouseleave', () => { cancelAnimationFrame(raf); setPtr(null); });
       m.on('click', (e) => {
+        const ct = opts.current.clickTools;
+        if (!(typeof ct === 'function' ? ct() : ct)) { opts.current.onMapClick?.([e.lngLat.lng, e.lngLat.lat]); return; }
         const mk = { id: Date.now() + Math.random(), lng: e.lngLat.lng, lat: e.lngLat.lat };
         setMarks((x) => [...x.slice(-4), mk]);
         setTimeout(() => setMarks((x) => x.filter((y) => y !== mk)), 3400);
@@ -325,7 +332,7 @@ export function GeoMap({
       m.on('mouseleave', 'esk-routes-alt', () => { m.getCanvas().style.cursor = ''; });
       m.on('error', (e) => { if (String(e.error?.message ?? '').includes('Failed to fetch')) setFailed('Harita karoları yüklenemedi. Bağlantınızı kontrol edin.'); });
     })().catch(() => setFailed('Harita yüklenemedi.'));
-    return () => { alive = false; map?.remove(); mapRef.current = null; };
+    return () => { alive = false; opts.current.onMap?.(null); map?.remove(); mapRef.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

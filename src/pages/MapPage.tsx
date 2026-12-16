@@ -9,6 +9,7 @@ import { useToast } from '@/lib/toast';
 import { RoutePanel, useRoutePlanner } from './RoutePlanner';
 import { MapSearch, useFound } from './MapSearch';
 import { HistoryPanel, HistoryPlayer, useTrackHistory } from './TrackHistory';
+import { useMapDraw } from '@/lib/useMapDraw';
 
 /* ───────── Veri: Istanbul'da dağıtım araçları (deterministik, canlı ilerler) ───────── */
 
@@ -168,6 +169,8 @@ export function MapPage() {
   // Geçmiş izleme: paneli açıkken canlı filo gizlenir, seçilen aracın izi oynatılır.
   const hist = useTrackHistory(panel === 'history', fleet.map((v) => v.plate));
   const histOn = hist.on;
+  // Geçmiş izlemede bölge (geofence) araması için tek bir alan çizimi
+  const fence = useMapDraw({ tools: ['polygon', 'rectangle', 'circle'], single: true, enabled: histOn, afterFinish: 'select' });
   // Kadraj: en son hesaplanan rota ya da aranan yer (hangisi daha yeniyse)
   const [fit, setFit] = useState<{ key: string; coords: [number, number][] } | null>(null);
   useEffect(() => { if (rp.fit) setFit(rp.fit); }, [rp.fit]);
@@ -251,6 +254,7 @@ export function MapPage() {
           // Rota planlayıcı: tıklama nokta ekler, alternatif rotalar seçilebilir, yeni rota kadraja sığdırılır.
           onMapClick={panel === 'route' ? rp.mapClick : undefined} picking={panel === 'route' && rp.pickIdx != null}
           onRouteClick={rp.onRouteClick} fit={fit} area={fb?.geometry ?? null}
+          onMap={fence.bind} clickTools={() => !(histOn && fence.busy())}
           follow={hist.followAt} panTo={hist.panTo} onUserPan={() => hist.follow && hist.setFollow(false)}
           // Arama kartı (sağ üst) açıkken alan kartın solunda kalsın.
           fitPadding={{ top: 72, bottom: 72, left: 60 + (!roomy && sel ? 352 : 0), right: 70 + (!roomy && panel ? 340 : 0) + (fp ? 330 : 0) }} />
@@ -325,7 +329,7 @@ export function MapPage() {
           </header>
           <div className="min-h-0 flex-1 overflow-y-auto">
             {panel === 'route' && <RoutePanel rp={rp} />}
-            {panel === 'history' && <HistoryPanel h={hist} />}
+            {panel === 'history' && <HistoryPanel h={hist} fence={fence} />}
             {panel === 'vehicles' && (
               <>
                 <PanelSection title="Arama">

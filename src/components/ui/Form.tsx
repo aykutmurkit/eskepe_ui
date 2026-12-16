@@ -1,4 +1,4 @@
-import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type InputHTMLAttributes, type KeyboardEvent, type ReactNode } from 'react';
 import { Check, ChevronsUpDown, Search, X, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/cn';
 
@@ -100,17 +100,95 @@ export function Segmented<T extends string>({ value, onChange, options, size = '
   );
 }
 
-export function Select({ label, options, value, onChange, className, ...rest }: Omit<SelectHTMLAttributes<HTMLSelectElement>, 'onChange'> & { label?: string; options: { value: string; label: string }[]; value: string; onChange: (v: string) => void }) {
+/**
+ * Açılır seçim: yerel <select> yerine temaya uyan liste.
+ * Klavye: ↑ ↓ Home End ile gez, Enter / Space ile seç, Esc ile kapat, harfe basınca o harfle başlayan seçeneğe atla.
+ */
+export function Select({ label, options, value, onChange, className, 'aria-label': ariaLabel, disabled }: {
+  label?: string; options: { value: string; label: string }[]; value: string; onChange: (v: string) => void;
+  className?: string; 'aria-label'?: string; disabled?: boolean;
+}) {
   const id = useId();
+  const [open, setOpen] = useState(false);
+  const [idx, setIdx] = useState(0);
+  const [up, setUp] = useState(false);
+  const [alignRight, setAlignRight] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const cur = options.findIndex((o) => o.value === value);
+
+  useEffect(() => {
+    if (!open) return;
+    const on = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener('mousedown', on);
+    return () => document.removeEventListener('mousedown', on);
+  }, [open]);
+  useEffect(() => { if (open) listRef.current?.children[idx]?.scrollIntoView({ block: 'nearest' }); }, [open, idx]);
+  // Liste, içinde bulunduğu kaydırılan kutunun (panel, kart) ya da ekranın sağından taşıyorsa sağa hizala.
+  useLayoutEffect(() => {
+    if (!open) { setAlignRight(false); return; }
+    const list = listRef.current, b = btn.current;
+    if (!list || !b) return;
+    let edge = window.innerWidth - 8;
+    for (let el = b.parentElement; el; el = el.parentElement) {
+      const o = getComputedStyle(el).overflowX;
+      if (o === 'auto' || o === 'hidden' || o === 'scroll' || o === 'clip') { edge = Math.min(edge, el.getBoundingClientRect().right - 8); break; }
+    }
+    setAlignRight(b.getBoundingClientRect().left + list.offsetWidth > edge);
+  }, [open]);
+
+  const show = () => {
+    const r = btn.current?.getBoundingClientRect();
+    setUp(!!r && window.innerHeight - r.bottom < 260 && r.top > window.innerHeight - r.bottom);
+    setIdx(Math.max(0, cur)); setOpen(true);
+  };
+  const pick = (i: number) => { const o = options[i]; if (o) onChange(o.value); setOpen(false); btn.current?.focus(); };
+  const onKey = (e: KeyboardEvent<HTMLButtonElement>) => {
+    const k = e.key;
+    if (!open) {
+      if (k === 'ArrowDown' || k === 'ArrowUp' || k === 'Enter' || k === ' ') { e.preventDefault(); show(); }
+      return;
+    }
+    if (k === 'ArrowDown') { e.preventDefault(); setIdx((i) => Math.min(options.length - 1, i + 1)); }
+    else if (k === 'ArrowUp') { e.preventDefault(); setIdx((i) => Math.max(0, i - 1)); }
+    else if (k === 'Home') { e.preventDefault(); setIdx(0); }
+    else if (k === 'End') { e.preventDefault(); setIdx(options.length - 1); }
+    else if (k === 'Enter' || k === ' ') { e.preventDefault(); pick(idx); }
+    else if (k === 'Escape' || k === 'Tab') setOpen(false);
+    else if (k.length === 1) {
+      const c = k.toLocaleLowerCase('tr-TR');
+      const n = options.findIndex((o, i) => i > idx && o.label.toLocaleLowerCase('tr-TR').startsWith(c));
+      const m = n >= 0 ? n : options.findIndex((o) => o.label.toLocaleLowerCase('tr-TR').startsWith(c));
+      if (m >= 0) setIdx(m);
+    }
+  };
+
   return (
     <div className={cn('flex flex-col gap-1.5', className)}>
       {label && <label htmlFor={id} className="text-subheadline font-medium">{label}</label>}
-      <div className="relative">
-        <select {...rest} id={id} value={value} onChange={(e) => onChange(e.target.value)}
-          className="h-9 w-full appearance-none rounded-md border border-border-strong bg-bg-grouped-secondary pr-8 pl-2.5 text-subheadline shadow-sm outline-none transition-[border-color,box-shadow] focus:border-accent focus:ring-3 focus:ring-accent/15">
-          {options.map((o) => <option key={o.value} value={o.value} className="bg-bg-secondary">{o.label}</option>)}
-        </select>
-        <ChevronsUpDown className="pointer-events-none absolute top-1/2 right-2.5 size-3.5 -translate-y-1/2 text-label-tertiary" strokeWidth={1.5} />
+      <div ref={ref} className="relative">
+        <button ref={btn} id={id} type="button" disabled={disabled} aria-label={ariaLabel} aria-haspopup="listbox" aria-expanded={open}
+          aria-controls={`${id}-list`} aria-activedescendant={open ? `${id}-${idx}` : undefined}
+          onClick={() => (open ? setOpen(false) : show())} onKeyDown={onKey}
+          className={cn('flex h-9 w-full items-center gap-2 rounded-md border border-border-strong bg-bg-grouped-secondary pr-2.5 pl-2.5 text-left text-subheadline shadow-sm outline-none transition-[border-color,box-shadow] focus-visible:border-accent focus-visible:ring-3 focus-visible:ring-accent/15 disabled:opacity-50',
+            open && 'border-accent ring-3 ring-accent/15')}>
+          <span className="min-w-0 flex-1 truncate">{options[cur]?.label ?? ''}</span>
+          <ChevronsUpDown className="size-3.5 shrink-0 text-label-tertiary" strokeWidth={1.5} />
+        </button>
+        {open && (
+          <ul ref={listRef} id={`${id}-list`} role="listbox" aria-labelledby={label ? undefined : id}
+            className={cn('glass absolute z-50 max-h-60 w-max max-w-[min(20rem,calc(100vw-1rem))] min-w-full animate-pop-in overflow-auto rounded-lg p-1', up ? 'bottom-10' : 'top-10', alignRight ? 'right-0' : 'left-0')}>
+            {options.map((o, i) => (
+              <li key={o.value} id={`${id}-${i}`} role="option" aria-selected={i === cur} onMouseMove={() => setIdx(i)}
+                onMouseDown={(e) => e.preventDefault()} onClick={() => pick(i)}
+                className={cn('flex h-8 cursor-pointer items-center gap-2 rounded-md pr-3 pl-2 text-subheadline', i === idx && 'bg-fill-tertiary')}>
+                <Check className={cn('size-4 shrink-0 text-accent', i !== cur && 'invisible')} strokeWidth={2} />
+                <span className="flex-1 truncate">{o.label}</span>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </div>
   );

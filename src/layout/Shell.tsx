@@ -17,7 +17,7 @@ export { BrandMark } from './BrandMark';
  * sağda alt çizgili düz araç çubuğu ve içerik. Dar ekranda kenar çubuğu soldan açılır.
  */
 /** Kenar boşluğu olmadan tüm alanı kaplayan sayfalar. */
-const FULL_BLEED = ['/map'];
+const FULL_BLEED = ['/map', '/map-draw'];
 
 export function Shell() {
   const wide = useMediaQuery('(min-width: 1024px)');

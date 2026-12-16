@@ -1,11 +1,33 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import {
-  Crosshair, Download, Flag, Gauge, KeyRound, Navigation, Pause, Play, Power, RotateCcw, SkipBack, SkipForward, Square, TrafficCone, Truck, type LucideIcon,
+  Circle, Crosshair, Download, Flag, Pentagon, Search, Trash2, Truck as TruckIcon, Gauge, KeyRound, Navigation, Pause, Play, Power, RotateCcw, SkipBack, SkipForward, Square, TrafficCone, Truck, type LucideIcon,
 } from 'lucide-react';
 import { BrandLoader, Select, type MapMarker, type MapRoute, type MapTone } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { fmtKm } from '@/lib/routing';
 import { downloadCsv, loadTrack, sampleAt, TRIP, type Track, type TrackEvent, type TrackEventKind } from '@/lib/trackHistory';
+import { area as geoArea, bbox, distance, fmtArea, fmtLen, inPolygon, type Geom } from '@/lib/geo';
+import type { MapDraw } from '@/lib/useMapDraw';
+
+/** Bölge (geofence) içinde geçen bir ziyaret. */
+export type Visit = { from: number; to: number; dist: number };
+
+/** İzin bölge içinde kaldığı aralıklar. */
+export function visitsIn(tr: Track, g: Geom): Visit[] {
+  const [w, s, e, n] = bbox(g);
+  const out: Visit[] = [];
+  let cur: Visit | null = null, prev: number[] | null = null;
+  for (const x of tr.samples) {
+    const p = [x.lng, x.lat];
+    const inside = p[0]! >= w && p[0]! <= e && p[1]! >= s && p[1]! <= n && inPolygon(p, g);
+    if (inside) {
+      if (!cur) { cur = { from: x.t, to: x.t, dist: 0 }; out.push(cur); }
+      else { cur.to = x.t; if (prev) cur.dist += distance(prev, p); }
+    } else cur = null;
+    prev = p;
+  }
+  return out;
+}
 
 const RATES = [10, 30, 60, 120, 300] as const;
 const DAYS = [
@@ -39,12 +61,23 @@ export function useTrackHistory(active: boolean, plates: string[]) {
   const [playing, setPlaying] = useState(false);
   const [rate, setRate] = useState<(typeof RATES)[number]>(60);
   const [follow, setFollow] = useState(false);
+  // Atlanan noktaya haritayı kaydırmak için (sürüklerken değil, bırakınca / tıklayınca)
+  const [panTo, setPanTo] = useState<{ key: string; at: [number, number] } | null>(null);
+  // Bölge araması: çizilen alan (poligon / dikdörtgen / daire)
+  const [fence, setFence] = useState<Geom | null>(null);
+  // Başka araca geçince açılışta gidilecek an (ör. bölge aramasından)
+  const pending = useRef<number | null>(null);
 
   useEffect(() => {
     if (!active) { setPlaying(false); return; }
     let alive = true;
     setLoading(true); setPlaying(false);
-    loadTrack(plate, Number(day)).then((tr) => { if (!alive) return; setTrack(tr); setT(tr.start); pos.current = tr.start; setLoading(false); });
+    loadTrack(plate, Number(day)).then((tr) => {
+      if (!alive) return;
+      const at = pending.current != null ? Math.max(tr.start, Math.min(tr.end, pending.current)) : tr.start;
+      setTrack(tr); setT(at); pos.current = at; setLoading(false);
+      if (pending.current != null) { const s = sampleAt(tr, at); setPanTo({ key: `open-${at}`, at: [s.lng, s.lat] }); pending.current = null; }
+    });
     return () => { alive = false; };
   }, [active, plate, day]);
 
@@ -65,8 +98,6 @@ export function useTrackHistory(active: boolean, plates: string[]) {
     return () => cancelAnimationFrame(raf);
   }, [playing, rate, track]);
 
-  // Atlanan noktaya haritayı kaydırmak için (sürüklerken değil, bırakınca / tıklayınca)
-  const [panTo, setPanTo] = useState<{ key: string; at: [number, number] } | null>(null);
   const seek = useCallback((x: number, reveal = false) => {
     if (!track) return;
     const v = Math.max(track.start, Math.min(track.end, x));
@@ -74,6 +105,12 @@ export function useTrackHistory(active: boolean, plates: string[]) {
     if (reveal) { const s = sampleAt(track, v); setPanTo({ key: `${v}-${Math.random()}`, at: [s.lng, s.lat] }); }
   }, [track]);
   const cur = useMemo(() => (track ? sampleAt(track, t) : null), [track, t]);
+  const visits = useMemo(() => (track && fence ? visitsIn(track, fence) : []), [track, fence]);
+  /** Başka bir aracın izini aç ve verilen ana git. */
+  const openAt = useCallback((p: string, at: number) => {
+    if (p === plate && track) { seek(at, true); return; }
+    pending.current = at; setPlate(p);
+  }, [plate, track, seek]);
 
   // Geride kalan iz (duran kayıtlar tekrar etmesin diye yalnızca konum değişince eklenir)
   const idx = cur?.idx ?? 0;
@@ -101,7 +138,7 @@ export function useTrackHistory(active: boolean, plates: string[]) {
   const fit = useMemo(() => (on ? { key: `hist-${plate}-${day}-${track!.start}`, coords: track!.coords } : null), [on, plate, day, track]);
 
   return {
-    plate, setPlate, day, setDay, plates, track, loading, t, seek, cur, playing, setPlaying, rate, setRate, follow, setFollow,
+    plate, setPlate, day, setDay, plates, track, loading, t, seek, cur, fence, setFence, visits, openAt, playing, setPlaying, rate, setRate, follow, setFollow,
     on, routes, markers, fit, panTo: on && !follow ? panTo : null, followAt: on && follow && cur ? ([cur.lng, cur.lat] as [number, number]) : null,
   };
 }
@@ -109,7 +146,7 @@ export type TrackHistory = ReturnType<typeof useTrackHistory>;
 
 /* ───────── Yan panel ───────── */
 
-export function HistoryPanel({ h }: { h: TrackHistory }) {
+export function HistoryPanel({ h, fence }: { h: TrackHistory; fence: MapDraw }) {
   const tr = h.track;
   return (
     <div className="flex flex-col">
@@ -117,6 +154,7 @@ export function HistoryPanel({ h }: { h: TrackHistory }) {
         <Select label="Araç" value={h.plate} onChange={h.setPlate} options={h.plates.map((p) => ({ value: p, label: p }))} />
         <Select label="Gün" value={h.day} onChange={h.setDay} options={DAYS} />
       </section>
+      <FenceSearch h={h} fence={fence} />
 
       {h.loading || !tr ? (
         <div className="grid place-items-center gap-3 py-16 text-footnote text-label-secondary"><BrandLoader size={34} label="İz yükleniyor" />İz yükleniyor</div>
@@ -142,7 +180,7 @@ export function HistoryPanel({ h }: { h: TrackHistory }) {
               <h3 className="text-caption1 font-semibold tracking-wide text-label-tertiary uppercase">Hız</h3>
               <span className="text-caption2 text-label-tertiary">Sınır {tr.limit} km/sa · tıkla, git</span>
             </div>
-            <SpeedChart tr={tr} t={h.t} onSeek={h.seek} />
+            <SpeedChart tr={tr} t={h.t} onSeek={h.seek} bands={h.visits} />
           </section>
 
           <section className="px-4 py-3">
@@ -200,7 +238,7 @@ function useScrub(tr: Track, onSeek: (t: number, reveal?: boolean) => void) {
   };
 }
 
-function SpeedChart({ tr, t, onSeek }: { tr: Track; t: number; onSeek: (t: number, reveal?: boolean) => void }) {
+function SpeedChart({ tr, t, onSeek, bands = [] }: { tr: Track; t: number; onSeek: (t: number, reveal?: boolean) => void; bands?: Visit[] }) {
   const W = 300, H = 84, top = Math.max(100, Math.ceil(tr.maxSpeed / 20) * 20);
   const x = (ms: number) => ((ms - tr.start) / (tr.end - tr.start)) * W;
   const y = (v: number) => H - (v / top) * (H - 4);
@@ -215,6 +253,7 @@ function SpeedChart({ tr, t, onSeek }: { tr: Track; t: number; onSeek: (t: numbe
     <div className="relative">
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="h-24 w-full cursor-col-resize touch-none overflow-visible" {...scrub}>
         {tr.stops.map((s, i) => <rect key={i} x={x(s.from)} width={Math.max(1, x(s.to) - x(s.from))} y={0} height={H} className="fill-accent/8" />)}
+        {bands.map((v, i) => <rect key={`b${i}`} x={x(v.from)} width={Math.max(1.5, x(v.to) - x(v.from))} y={H - 4} height={4} className="fill-success" />)}
         <path d={path.area} className="fill-accent/12" />
         <path d={path.line} fill="none" className="stroke-accent" strokeWidth={1.4} vectorEffect="non-scaling-stroke" />
         <line x1={0} x2={W} y1={y(tr.limit)} y2={y(tr.limit)} className="stroke-danger/70" strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />
@@ -265,12 +304,12 @@ export function HistoryPlayer({ h, className, style }: { h: TrackHistory; classN
       </div>
 
       {/* Zaman çizgisi: duraklar mavi, olaylar işaretli; sürükleyerek gezin */}
-      <Timeline tr={h.track!} t={h.t} pct={pct} onSeek={h.seek} />
+      <Timeline tr={h.track!} t={h.t} pct={pct} onSeek={h.seek} bands={h.visits} />
     </div>
   );
 }
 
-function Timeline({ tr, t, pct, onSeek }: { tr: Track; t: number; pct: number; onSeek: (t: number, reveal?: boolean) => void }) {
+function Timeline({ tr, t, pct, onSeek, bands = [] }: { tr: Track; t: number; pct: number; onSeek: (t: number, reveal?: boolean) => void; bands?: Visit[] }) {
   const scrub = useScrub(tr, onSeek);
   const at = (ms: number) => `${((ms - tr.start) / (tr.end - tr.start)) * 100}%`;
   return (
@@ -282,6 +321,8 @@ function Timeline({ tr, t, pct, onSeek }: { tr: Track; t: number; pct: number; o
           {tr.stops.map((s, i) => <span key={i} className="absolute inset-y-0 bg-accent/30" style={{ left: at(s.from), width: `calc(${at(s.to)} - ${at(s.from)})` }} />)}
           <span className="absolute inset-y-0 left-0 bg-accent" style={{ width: `${pct}%` }} />
         </div>
+        {/* Bölge içinde geçen aralıklar */}
+        {bands.map((v, i) => <span key={i} title={`Bölgede · ${hm(v.from)}–${hm(v.to)}`} className="absolute bottom-0 h-1 rounded-full bg-success" style={{ left: at(v.from), width: `max(3px, calc(${at(v.to)} - ${at(v.from)}))` }} />)}
         {tr.events.filter((e) => e.kind === 'speeding' || e.kind === 'traffic').map((e, i) => (
           <span key={i} title={`${e.title} · ${hm(e.t)}`} className={cn('absolute top-0 h-1.5 w-0.5 -translate-x-1/2 rounded-full', e.kind === 'speeding' ? 'bg-danger' : 'bg-warning')} style={{ left: at(e.t) }} />
         ))}
@@ -298,5 +339,122 @@ function IconBtn({ label, active, onClick, children }: { label: string; active?:
       className={cn('grid size-8 shrink-0 place-items-center rounded-md transition-colors', active ? 'bg-accent-tint text-accent' : 'text-label-secondary hover:bg-fill-tertiary hover:text-label')}>
       {children}
     </button>
+  );
+}
+
+/* ───────── Bölge (geofence) araması ───────── */
+
+const FENCE_TOOLS = [
+  { tool: 'polygon' as const, label: 'Poligon', icon: Pentagon },
+  { tool: 'rectangle' as const, label: 'Dikdörtgen', icon: Square },
+  { tool: 'circle' as const, label: 'Daire', icon: Circle },
+];
+
+function FenceSearch({ h, fence }: { h: TrackHistory; fence: MapDraw }) {
+  const f = fence.features[0];
+  const drawing = fence.tool !== 'select';
+  const [scope, setScope] = useState<'one' | 'all'>('one');
+  const [all, setAll] = useState<{ plate: string; visits: Visit[] }[] | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  // Çizilen bölgeyi geçmiş hesabına ver
+  const gKey = f ? JSON.stringify(f.geometry.coordinates) : '';
+  const g = useMemo(() => f?.geometry ?? null, [gKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { setFence } = h;
+  useEffect(() => { setFence(g); }, [g, setFence]);
+  const platesKey = h.plates.join('|');
+
+  // Tüm araçlar: seçilen günün izlerinde bölgeye girenler
+  useEffect(() => {
+    if (scope !== 'all' || !g) { setAll(null); return; }
+    let alive = true;
+    setBusy(true);
+    const t = setTimeout(async () => {
+      const res: { plate: string; visits: Visit[] }[] = [];
+      for (const p of h.plates) { const tr = await loadTrack(p, Number(h.day)); res.push({ plate: p, visits: visitsIn(tr, g) }); }
+      if (!alive) return;
+      setAll(res.filter((r) => r.visits.length).sort((a, b) => a.visits[0]!.from - b.visits[0]!.from));
+      setBusy(false);
+    }, 250);
+    return () => { alive = false; clearTimeout(t); };
+  }, [scope, g, h.day, platesKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const total = (vs: Visit[]) => vs.reduce((s, v) => s + (v.to - v.from), 0);
+
+  return (
+    <section className="border-b border-separator px-4 py-3">
+      <div className="mb-2 flex items-center justify-between">
+        <h3 className="text-caption1 font-semibold tracking-wide text-label-tertiary uppercase">Bölge araması</h3>
+        {f && <button type="button" onClick={() => fence.clear()} className="flex items-center gap-1 text-footnote text-label-secondary hover:text-danger"><Trash2 className="size-3.5" strokeWidth={1.75} />Sil</button>}
+      </div>
+
+      {!f ? (
+        <>
+          <div className="grid grid-cols-3 gap-1.5">
+            {FENCE_TOOLS.map((x) => (
+              <button key={x.tool} type="button" aria-pressed={fence.tool === x.tool} onClick={() => fence.setTool(fence.tool === x.tool ? 'select' : x.tool)}
+                className={cn('flex h-9 items-center justify-center gap-1.5 rounded-md border text-footnote font-medium transition-colors',
+                  fence.tool === x.tool ? 'border-accent bg-accent-tint text-accent' : 'border-separator text-label-secondary hover:bg-fill-tertiary hover:text-label')}>
+                <x.icon className="size-3.5" strokeWidth={1.75} />{x.label}
+              </button>
+            ))}
+          </div>
+          {drawing && <p className="mt-2 text-caption1 text-label-secondary">Haritada çiz · Esc: vazgeç</p>}
+        </>
+      ) : (
+        <>
+          <div className="mb-2 flex items-center gap-2 rounded-md bg-fill-quaternary px-2.5 py-2">
+            <span className="size-3 shrink-0 rounded-xs" style={{ background: f.color }} />
+            <span className="flex-1 text-footnote font-medium">{f.mode === 'circle' ? `Daire · r ${fmtLen(f.radius ?? 0)}` : f.mode === 'rectangle' ? 'Dikdörtgen' : 'Poligon'}</span>
+            <span className="text-caption1 text-label-secondary tabular-nums">{fmtArea(geoArea(f.geometry))}</span>
+            <button type="button" aria-label="Bölgeye yakınlaştır" title="Bölgeye yakınlaştır" onClick={() => fence.zoomTo([f.id])} className="grid size-6 place-items-center rounded-xs text-label-tertiary hover:bg-fill-tertiary hover:text-label"><Crosshair className="size-3.5" strokeWidth={1.75} /></button>
+          </div>
+          <div role="radiogroup" aria-label="Arama kapsamı" className="mb-2 grid grid-cols-2 rounded-md bg-fill-tertiary p-0.5">
+            {([['one', h.plate], ['all', 'Tüm araçlar']] as const).map(([k, l]) => (
+              <button key={k} type="button" role="radio" aria-checked={scope === k} onClick={() => setScope(k)}
+                className={cn('flex h-7 items-center justify-center gap-1.5 rounded-[5px] text-footnote font-medium transition-colors', scope === k ? 'bg-bg-grouped-secondary text-label shadow-sm' : 'text-label-secondary hover:text-label')}>
+                {k === 'all' ? <Search className="size-3.5" strokeWidth={1.75} /> : <TruckIcon className="size-3.5" strokeWidth={1.75} />}{l}
+              </button>
+            ))}
+          </div>
+
+          {scope === 'one' ? (
+            h.visits.length ? (
+              <ol className="-mx-2 flex flex-col">
+                {h.visits.map((v, i) => (
+                  <li key={i}>
+                    <button type="button" onClick={() => h.seek(v.from, true)} className="flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left hover:bg-fill-tertiary">
+                      <span className="grid size-6 shrink-0 place-items-center rounded-full bg-success/12 text-caption1 font-semibold text-success tabular-nums">{i + 1}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-mono text-subheadline tabular-nums">{hm(v.from, true)} → {hm(v.to, true)}</span>
+                        <span className="block text-caption1 text-label-secondary">{dur(v.to - v.from)} · {fmtLen(v.dist)}</span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            ) : <p className="py-2 text-footnote text-label-secondary">Bu araç seçilen günde bölgeye girmedi.</p>
+          ) : busy || !all ? (
+            <div className="flex items-center gap-2 py-2 text-footnote text-label-secondary"><BrandLoader size={16} label="Aranıyor" />Araçların izleri taranıyor</div>
+          ) : all.length ? (
+            <ol className="-mx-2 flex flex-col">
+              <li className="px-2 pb-1 text-caption1 text-label-tertiary">{all.length} / {h.plates.length} araç bölgeye girdi</li>
+              {all.map((r) => (
+                <li key={r.plate}>
+                  <button type="button" onClick={() => h.openAt(r.plate, r.visits[0]!.from)}
+                    className={cn('flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left', r.plate === h.plate ? 'bg-accent-tint' : 'hover:bg-fill-tertiary')}>
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-mono text-subheadline font-semibold">{r.plate}</span>
+                      <span className="block text-caption1 text-label-secondary">{r.visits.length} giriş · toplam {dur(total(r.visits))}</span>
+                    </span>
+                    <span className="shrink-0 font-mono text-caption1 text-label-secondary tabular-nums">{hm(r.visits[0]!.from)}</span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          ) : <p className="py-2 text-footnote text-label-secondary">Seçilen günde hiçbir araç bölgeye girmedi.</p>}
+        </>
+      )}
+    </section>
   );
 }
