@@ -181,8 +181,9 @@ export function Sidebar({ onNavigate, onHide }: { onNavigate?: () => void; onHid
       </nav>
 
       {/* Alt: kullanıcı */}
-      <div className="shrink-0 border-t border-separator p-3">
-        <div className="flex items-center gap-2.5 px-1">
+      {/* Sabit yükseklik (h-14): tam ekran sayfalardaki panellerin alt çubuklarıyla aynı hizada */}
+      <div className="flex h-14 shrink-0 items-center border-t border-separator px-3">
+        <div className="flex w-full items-center gap-2.5 px-1">
           <Avatar name="Aykut Mürkit" size={28} />
           <Link to="/profile" onClick={onNavigate} className="min-w-0 flex-1">
             <span className="block truncate font-medium">Aykut Mürkit</span>

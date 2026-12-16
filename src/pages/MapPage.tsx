@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import {
   Activity, Bike, History, Hexagon, Car, Clock, Gauge, Layers, MapPin, Maximize, Minimize, Navigation, Package, Pause, Phone, Play, Route, Ruler, Search, Send, Truck, Warehouse, X, type LucideIcon,
 } from 'lucide-react';
-import { Avatar, Badge, Button, CtrlBtn, DensityLegend, GeoMap, Progress, Switch, Tabs, type MapDensity, type MapMarker, type MapRoute, type MapTone } from '@/components/ui';
+import { Avatar, Badge, Button, CtrlBtn, IconButton, DensityLegend, GeoMap, Progress, Switch, Tabs, type MapDensity, type MapMarker, type MapRoute, type MapTone } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { useMediaQuery } from '@/lib/theme';
 import { useToast } from '@/lib/toast';
@@ -526,12 +526,13 @@ function VehicleDetail({ v, onClose, onAction, onHistory }: { v: Vehicle & { sto
         </div>
       </div>
 
-      <footer className="flex gap-2 border-t border-separator bg-bg-grouped p-3">
-        <Button variant="gray" size="sm" icon={Phone} onClick={() => onAction('Sürücü aranıyor')}>Ara</Button>
-        <Button variant="gray" size="sm" icon={Send} onClick={() => onAction('Mesaj gönderildi')}>Mesaj</Button>
-        <Button variant="gray" size="sm" icon={History} onClick={onHistory}>Geçmiş</Button>
-        <div className="flex-1" />
-        <Button size="sm" icon={Navigation} onClick={() => onAction('Rota sürücüye gönderildi')}>Rota gönder</Button>
+      {/* Tek satır ve sol menünün kullanıcı bölümüyle aynı yükseklik (h-14): üst çizgiler hizalı kalsın.
+          İkincil eylemler simge düğmesi (adı üstüne gelince), ana eylem kalan genişlikte. */}
+      <footer className="flex h-14 shrink-0 items-center gap-2 border-t border-separator bg-bg-grouped px-3">
+        <IconButton icon={Phone} label="Ara" onClick={() => onAction('Sürücü aranıyor')} />
+        <IconButton icon={Send} label="Mesaj gönder" onClick={() => onAction('Mesaj gönderildi')} />
+        <IconButton icon={History} label="Geçmiş" onClick={onHistory} />
+        <Button size="sm" icon={Navigation} className="ml-1 flex-1" onClick={() => onAction('Rota sürücüye gönderildi')}>Rota gönder</Button>
       </footer>
     </aside>
   );

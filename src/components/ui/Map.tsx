@@ -54,10 +54,16 @@ function webglOk() {
   try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch { return false; }
 }
 
-/** 3B bina katmanını (fill-extrusion) ilk yazı katmanının altına ekler. */
+/**
+ * 3B bina katmanı (fill-extrusion): altlığın yollarından sonra, kendi katmanlarımızdan (rota, alan, çizim) önce.
+ * İlk yazı katmanına göre eklemek koyu/açık stilde binaları yolların altında bırakıyordu.
+ */
 function addBuildings(map: MLMap, theme: 'light' | 'dark', visible: boolean) {
   if (map.getLayer('esk-buildings-3d')) map.removeLayer('esk-buildings-3d');
-  const firstSymbol = map.getStyle().layers?.find((l) => l.type === 'symbol')?.id;
+  const ls = map.getStyle().layers ?? [];
+  let last = -1;
+  ls.forEach((l, i) => { if (!l.id.startsWith('esk-') && (l.type === 'line' || l.type === 'fill')) last = i; });
+  const before = ls.slice(last + 1).find((l) => l.id.startsWith('esk-'))?.id ?? overlayBefore(map);
   map.addLayer({
     id: 'esk-buildings-3d', type: 'fill-extrusion', source: 'openmaptiles', 'source-layer': 'building', minzoom: 13,
     layout: { visibility: visible ? 'visible' : 'none' },
@@ -67,7 +73,7 @@ function addBuildings(map: MLMap, theme: 'light' | 'dark', visible: boolean) {
       'fill-extrusion-base': ['interpolate', ['linear'], ['zoom'], 13, 0, 14.5, ['coalesce', ['get', 'render_min_height'], 0]],
       'fill-extrusion-opacity': 0.9,
     },
-  }, firstSymbol);
+  }, before);
 }
 
 /**
