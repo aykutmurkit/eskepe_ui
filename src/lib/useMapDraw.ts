@@ -59,12 +59,12 @@ const uid = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Ma
 const col = (f: GeoJSONStoreFeatures) => ((f.properties?.color as string) || '#4F46E5') as HexColor;
 const round = (c: unknown): unknown => (typeof (c as number[])[0] === 'number' ? (c as number[]).map((x) => Math.round(x * 1e7) / 1e7) : (c as unknown[]).map(round));
 
-function createDraw(map: MLMap, tools: DrawTool[]) {
+function createDraw(map: MLMap, tools: DrawTool[], prefix: string) {
   const shape = { fillColor: col, fillOpacity: 0.16, outlineColor: col, outlineWidth: 2 };
   const edit = { draggable: true, coordinates: { midpoints: true, draggable: true, deletable: true } };
   const has = (t: DrawTool) => tools.includes(t);
   return new TerraDraw({
-    adapter: new TerraDrawMapLibreGLAdapter({ map, prefixId: 'esk-draw' }),
+    adapter: new TerraDrawMapLibreGLAdapter({ map, prefixId: prefix }),
     undoRedo: { sessionLevel: new TerraDrawSessionUndoRedo() },
     modes: [
       new TerraDrawSelectMode({
@@ -94,7 +94,9 @@ function createDraw(map: MLMap, tools: DrawTool[]) {
   });
 }
 
-export function useMapDraw({ tools, single = false, enabled = true, afterFinish = 'stay', initial, onFinish }: {
+export function useMapDraw({ id = 'esk-draw', tools, single = false, enabled = true, afterFinish = 'stay', initial, onFinish }: {
+  /** Aynı haritada birden çok çizim katmanı varsa her birine ayrı ad. */
+  id?: string;
   tools: DrawTool[];
   /** Yalnızca tek şekil: yenisi çizilince eskisi silinir (ör. bölge araması). */
   single?: boolean;
@@ -112,6 +114,8 @@ export function useMapDraw({ tools, single = false, enabled = true, afterFinish 
   const toolRef = useRef(tool); toolRef.current = tool;
   const [features, setFeatures] = useState<DrawFeature[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
+  /** Çizilmekte olan şeklin anlık geometrisi (canlı ölçüm için). */
+  const [live, setLive] = useState<Geom | null>(null);
   const [history, setHistory] = useState({ undo: false, redo: false });
   const colorIdx = useRef(0);
   // Çizim bitirme tıklaması haritada ayrıca 'tıkla, kopyala' yapmasın
@@ -137,14 +141,17 @@ export function useMapDraw({ tools, single = false, enabled = true, afterFinish 
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !enabled) return;
-    const draw = createDraw(map, tools);
+    const draw = createDraw(map, tools, id);
     drawRef.current = draw;
     let raf = 0;
     const sync = () => {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
         if (drawRef.current !== draw) return;
-        setFeatures(draw.getSnapshot().filter(real).map(toFeature));
+        const snap = draw.getSnapshot();
+        setFeatures(snap.filter(real).map(toFeature));
+        const cur = snap.find((x) => x.properties?.currentlyDrawing);
+        setLive(cur ? (cur.geometry as Geom) : null);
         setHistory({ undo: draw.canUndo(), redo: draw.canRedo() });
       });
     };
@@ -194,7 +201,7 @@ export function useMapDraw({ tools, single = false, enabled = true, afterFinish 
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !enabled || tool !== 'linestring') return;
-    const SRC = 'esk-line-draft';
+    const SRC = `${id}-line-draft`;
     const color = DRAW_COLORS[colorIdx.current % DRAW_COLORS.length]!;
     let pts: [number, number][] = [];
     let curve: [number, number][] | null = null;
@@ -211,7 +218,11 @@ export function useMapDraw({ tools, single = false, enabled = true, afterFinish 
       pts.forEach((p, i) => fs.push({ type: 'Feature', properties: { k: 'pt', last: i === pts.length - 1 ? 1 : 0 }, geometry: { type: 'Point', coordinates: p } }));
       return { type: 'FeatureCollection' as const, features: fs };
     };
-    const render = () => (map.getSource(SRC) as GeoJSONSource | undefined)?.setData(data());
+    const render = () => {
+      (map.getSource(SRC) as GeoJSONSource | undefined)?.setData(data());
+      const all = curve ? [...pts, ...curve] : cursor && pts.length ? [...pts, cursor] : pts;
+      setLive(all.length > 1 ? { type: 'LineString', coordinates: all } : null);
+    };
     map.addSource(SRC, { type: 'geojson', data: data() });
     map.addLayer({ id: `${SRC}-line`, type: 'line', source: SRC, filter: ['==', ['get', 'k'], 'line'], paint: { 'line-color': color, 'line-width': 3 }, layout: { 'line-cap': 'round', 'line-join': 'round' } });
     map.addLayer({ id: `${SRC}-rubber`, type: 'line', source: SRC, filter: ['==', ['get', 'k'], 'rubber'], paint: { 'line-color': color, 'line-width': 2, 'line-dasharray': [2, 2], 'line-opacity': 0.7 } });
@@ -286,9 +297,9 @@ export function useMapDraw({ tools, single = false, enabled = true, afterFinish 
         for (const l of ['line', 'rubber', 'pt']) if (map.getLayer(`${SRC}-${l}`)) map.removeLayer(`${SRC}-${l}`);
         if (map.getSource(SRC)) map.removeSource(SRC);
       } catch { /* stil değişmiş olabilir */ }
-      setLineDraft(0);
+      setLineDraft(0); setLive(null);
     };
-  }, [ver, enabled, tool]);
+  }, [ver, enabled, tool]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Haritadaki tıklama çizim içindir (araç açık ya da çizim az önce bitti). */
   const busy = useCallback(() => toolRef.current !== 'select' || performance.now() - lastFinish.current < 400, []);
@@ -347,7 +358,8 @@ export function useMapDraw({ tools, single = false, enabled = true, afterFinish 
   }, [features]);
 
   const stats = useMemo(() => ({ count: features.length, groups: new Set(features.map((f) => f.group).filter(Boolean)).size }), [features]);
-  return { bind, busy, lineDraft, tool, setTool, features, selected, select, remove, clear, update, combine, split, undo, redo, history, zoomTo, importGeoJSON, toGeoJSON, stats };
+  const getMap = useCallback(() => mapRef.current, []);
+  return { bind, getMap, busy, lineDraft, live, tool, setTool, features, selected, select, remove, clear, update, combine, split, undo, redo, history, zoomTo, importGeoJSON, toGeoJSON, stats };
 }
 export type MapDraw = ReturnType<typeof useMapDraw>;
 

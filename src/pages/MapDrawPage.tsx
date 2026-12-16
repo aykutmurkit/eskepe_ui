@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import { Button, Checkbox, EmptyState, GeoMap } from '@/components/ui';
 import { cn } from '@/lib/cn';
-import { fmtArea, fmtLen } from '@/lib/geo';
+import { fmtArea, fmtDonum, fmtLen } from '@/lib/geo';
 import { useToast } from '@/lib/toast';
 import { DRAW_COLORS, useMapDraw, type DrawFeature, type DrawTool } from '@/lib/useMapDraw';
 
@@ -26,8 +26,8 @@ const typeOf = (f: DrawFeature, multi: boolean) =>
 const measure = (f: DrawFeature) =>
   f.mode === 'point' ? `${(f.geometry.coordinates as number[])[1]!.toFixed(5)}, ${(f.geometry.coordinates as number[])[0]!.toFixed(5)}`
     : f.mode === 'linestring' ? fmtLen(f.length)
-      : f.radius != null ? `r ${fmtLen(f.radius)} · ${fmtArea(f.area)}`
-        : `${fmtArea(f.area)} · çevre ${fmtLen(f.length)}`;
+      : f.radius != null ? `r ${fmtLen(f.radius)} · ${fmtArea(f.area)} · ${fmtDonum(f.area)}`
+        : `${fmtArea(f.area)} · ${fmtDonum(f.area)} · çevre ${fmtLen(f.length)}`;
 
 const STORE = 'esk.draw';
 
@@ -267,7 +267,7 @@ export function MapDrawPage() {
 
 function summarize(ps: DrawFeature[]) {
   const a = ps.reduce((s, p) => s + p.area, 0), l = ps.reduce((s, p) => s + p.length, 0);
-  return ps[0]!.mode === 'point' ? 'noktalar' : a > 0 ? fmtArea(a) : fmtLen(l);
+  return ps[0]!.mode === 'point' ? 'noktalar' : a > 0 ? `${fmtArea(a)} · ${fmtDonum(a)}` : fmtLen(l);
 }
 
 function ToolBtn({ label, active, disabled, onClick, children, sep }: { label: string; active?: boolean; disabled?: boolean; onClick: () => void; children: ReactNode; sep?: boolean }) {

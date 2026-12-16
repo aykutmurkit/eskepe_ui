@@ -47,6 +47,18 @@ export const fmtArea = (m2: number) =>
   m2 >= 1e6 ? `${(m2 / 1e6).toLocaleString('tr-TR', { maximumFractionDigits: m2 >= 1e8 ? 0 : 2 })} km²`
     : m2 >= 1e4 ? `${(m2 / 1e4).toLocaleString('tr-TR', { maximumFractionDigits: 1 })} ha`
       : `${Math.round(m2).toLocaleString('tr-TR')} m²`;
+const nf = (v: number, d: number) => v.toLocaleString('tr-TR', { maximumFractionDigits: d });
+/** 1 dönüm = 1.000 m². */
+export const fmtDonum = (m2: number) => `${nf(m2 / 1000, m2 >= 1e6 ? 0 : m2 >= 1e4 ? 1 : 2)} dönüm`;
+/** Alanı birkaç birimde: m², dönüm, hektar, km². */
+export const areaUnits = (m2: number) => [
+  { v: nf(Math.round(m2), 0), u: 'm²' },
+  { v: nf(m2 / 1000, m2 >= 1e6 ? 0 : 2), u: 'dönüm' },
+  { v: nf(m2 / 1e4, m2 >= 1e7 ? 0 : 2), u: 'hektar' },
+  { v: nf(m2 / 1e6, m2 >= 1e8 ? 0 : 3), u: 'km²' },
+];
+/** Uzunluğu metre ve km olarak. */
+export const lenUnits = (m: number) => [{ v: nf(Math.round(m), 0), u: 'm' }, { v: nf(m / 1000, 3), u: 'km' }];
 export const fmtLen = (m: number) => (m >= 1000 ? `${(m / 1000).toLocaleString('tr-TR', { maximumFractionDigits: 2 })} km` : `${Math.round(m)} m`);
 
 /** Işın yöntemiyle nokta–halka testi. */

@@ -6,7 +6,7 @@ import { BrandLoader, NumberInput, Segmented, Select, TimePicker, type MapMarker
 import { cn } from '@/lib/cn';
 import { fmtKm } from '@/lib/routing';
 import { atFrac, downloadCsv, frac, loadRange, sampleAt, skipGap, TRIP, type Track, type TrackEvent, type TrackEventKind } from '@/lib/trackHistory';
-import { area as geoArea, bbox, distance, fmtArea, fmtLen, inPolygon, type Geom } from '@/lib/geo';
+import { area as geoArea, bbox, distance, fmtArea, fmtDonum, fmtLen, inPolygon, type Geom } from '@/lib/geo';
 import type { MapDraw } from '@/lib/useMapDraw';
 
 /** Bölge (geofence) içinde geçen bir ziyaret. */
@@ -432,7 +432,7 @@ function FenceSearch({ h, fence }: { h: TrackHistory; fence: MapDraw }) {
           <div className="mb-2 flex items-center gap-2 rounded-md bg-fill-quaternary px-2.5 py-2">
             <span className="size-3 shrink-0 rounded-xs" style={{ background: f.color }} />
             <span className="flex-1 text-footnote font-medium">{f.mode === 'circle' ? `Daire · r ${fmtLen(f.radius ?? 0)}` : f.mode === 'rectangle' ? 'Dikdörtgen' : 'Poligon'}</span>
-            <span className="text-caption1 text-label-secondary tabular-nums">{fmtArea(geoArea(f.geometry))}</span>
+            <span className="text-caption1 text-label-secondary tabular-nums">{fmtArea(geoArea(f.geometry))} · {fmtDonum(geoArea(f.geometry))}</span>
             <button type="button" aria-label="Bölgeye yakınlaştır" title="Bölgeye yakınlaştır" onClick={() => fence.zoomTo([f.id])} className="grid size-6 place-items-center rounded-xs text-label-tertiary hover:bg-fill-tertiary hover:text-label"><Crosshair className="size-3.5" strokeWidth={1.75} /></button>
           </div>
           <div role="radiogroup" aria-label="Arama kapsamı" className="mb-2 grid grid-cols-2 rounded-md bg-fill-tertiary p-0.5">

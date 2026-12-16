@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import {
-  Activity, Bike, History, Hexagon, Car, Clock, Gauge, Layers, MapPin, Maximize, Minimize, Navigation, Package, Pause, Phone, Play, Route, Search, Send, Truck, Warehouse, X, type LucideIcon,
+  Activity, Bike, History, Hexagon, Car, Clock, Gauge, Layers, MapPin, Maximize, Minimize, Navigation, Package, Pause, Phone, Play, Route, Ruler, Search, Send, Truck, Warehouse, X, type LucideIcon,
 } from 'lucide-react';
-import { Avatar, Badge, Button, DensityLegend, GeoMap, Progress, Switch, Tabs, type MapDensity, type MapMarker, type MapRoute, type MapTone } from '@/components/ui';
+import { Avatar, Badge, Button, CtrlBtn, DensityLegend, GeoMap, Progress, Switch, Tabs, type MapDensity, type MapMarker, type MapRoute, type MapTone } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { useMediaQuery } from '@/lib/theme';
 import { useToast } from '@/lib/toast';
@@ -10,6 +10,7 @@ import { RoutePanel, useRoutePlanner } from './RoutePlanner';
 import { MapSearch, useFound } from './MapSearch';
 import { HistoryPanel, HistoryPlayer, useTrackHistory } from './TrackHistory';
 import { useMapDraw } from '@/lib/useMapDraw';
+import { MeasureCard, type MeasureKind } from './MeasureTool';
 
 /* ───────── Veri: Istanbul'da dağıtım araçları (deterministik, canlı ilerler) ───────── */
 
@@ -171,6 +172,13 @@ export function MapPage() {
   const histOn = hist.on;
   // Geçmiş izlemede bölge (geofence) araması için tek bir alan çizimi
   const fence = useMapDraw({ tools: ['polygon', 'rectangle', 'circle'], single: true, enabled: histOn, afterFinish: 'select' });
+  // Ölçüm: mesafe (çizgi) ya da alan (poligon); tek ölçüm, bittikten sonra köşeleri düzenlenebilir
+  const [measureKind, setMeasureKind] = useState<MeasureKind | null>(null);
+  const measure = useMapDraw({ id: 'esk-measure', tools: ['linestring', 'polygon'], single: true, enabled: measureKind != null, afterFinish: 'select' });
+  const { setTool: setMeasureTool, clear: clearMeasure } = measure;
+  const startMeasure = (k: MeasureKind) => { clearMeasure(); setMeasureKind(k); setMeasureTool(k === 'area' ? 'polygon' : 'linestring'); };
+  // Çizim katmanı hazır olunca aracı seç (ilk açılış)
+  useEffect(() => { if (measureKind) setMeasureTool(measureKind === 'area' ? 'polygon' : 'linestring'); }, [measureKind, setMeasureTool]);
   // Kadraj: en son hesaplanan rota ya da aranan yer (hangisi daha yeniyse)
   const [fit, setFit] = useState<{ key: string; coords: [number, number][] } | null>(null);
   useEffect(() => { if (rp.fit) setFit(rp.fit); }, [rp.fit]);
@@ -254,7 +262,8 @@ export function MapPage() {
           // Rota planlayıcı: tıklama nokta ekler, alternatif rotalar seçilebilir, yeni rota kadraja sığdırılır.
           onMapClick={panel === 'route' ? rp.mapClick : undefined} picking={panel === 'route' && rp.pickIdx != null}
           onRouteClick={rp.onRouteClick} fit={fit} area={fb?.geometry ?? null}
-          onMap={fence.bind} clickTools={() => !(histOn && fence.busy())}
+          onMap={(m) => { fence.bind(m); measure.bind(m); }} clickTools={() => measureKind == null && !(histOn && fence.busy())}
+          extraControls={<CtrlBtn label="Ölç" active={measureKind != null} onClick={() => (measureKind ? setMeasureKind(null) : startMeasure('line'))}><Ruler className="size-4" strokeWidth={1.5} /></CtrlBtn>}
           follow={hist.followAt} panTo={hist.panTo} onUserPan={() => hist.follow && hist.setFollow(false)}
           // Arama kartı (sağ üst) açıkken alan kartın solunda kalsın.
           fitPadding={{ top: 72, bottom: 72, left: 60 + (!roomy && sel ? 352 : 0), right: 70 + (!roomy && panel ? 340 : 0) + (fp ? 330 : 0) }} />
@@ -300,6 +309,14 @@ export function MapPage() {
           </button>
           </>}
         </div>
+
+        {/* Ölçüm kartı: sağ altta, kontrollerin hizasında (geçmiş oynatıcı açıksa onun üstünde) */}
+        {measureKind && (
+          <div className="pointer-events-none absolute z-40 transition-[right,bottom] duration-200"
+            style={{ right: 12 + (!roomy && panel ? 340 : 0), bottom: histOn ? 150 : 40 }}>
+            <MeasureCard m={measure} kind={measureKind} onKind={startMeasure} onClose={() => setMeasureKind(null)} />
+          </div>
+        )}
 
         {/* Alt orta: geçmiş oynatma çubuğu */}
         {histOn && (

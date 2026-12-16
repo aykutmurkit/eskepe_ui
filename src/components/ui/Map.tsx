@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { GeoJSONSource, Map as MLMap } from 'maplibre-gl';
-import { Box, Check, Compass, Crosshair, Globe, Info, LocateFixed, MapPin, Minus, Plus, TriangleAlert, X, type LucideIcon } from 'lucide-react';
+import { Box, Check, Compass, Crosshair, Globe, LocateFixed, MapPin, Minus, Plus, TriangleAlert, X, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { useTheme } from '@/lib/theme';
 
@@ -170,7 +170,7 @@ export function DensityLegend({ unit = 'sipariş', className, style }: { unit?: 
   );
 }
 
-function CtrlBtn({ label, active, onClick, children }: { label: string; active?: boolean; onClick: () => void; children: ReactNode }) {
+export function CtrlBtn({ label, active, onClick, children }: { label: string; active?: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button type="button" aria-label={label} title={label} aria-pressed={active} onClick={onClick}
       className={cn('grid size-8 place-items-center transition-colors not-last:border-b not-last:border-separator',
@@ -192,7 +192,7 @@ const NO_ROUTES: MapRoute[] = [];
 export function GeoMap({
   initial, markers = NO_MARKERS, selected, onSelect, presets, height = 420, buildings = true, globe: globeInit = false, className, flyZoom,
   routes = NO_ROUTES, popup = true, bare = false, flyOffset = [0, 60], insetRight = 0, density = null,
-  fit = null, fitPadding, onMapClick, onRouteClick, picking = false, area = null, follow = null, onUserPan, panTo = null, onMap, clickTools = true,
+  fit = null, fitPadding, onMapClick, onRouteClick, picking = false, area = null, follow = null, onUserPan, panTo = null, onMap, clickTools = true, extraControls,
 }: {
   initial: MapCamera; markers?: MapMarker[]; selected?: string | null; onSelect?: (id: string | null) => void;
   presets?: MapPreset[]; height?: number | string; buildings?: boolean; globe?: boolean; className?: string;
@@ -230,6 +230,8 @@ export function GeoMap({
   onMap?: (map: MLMap | null) => void;
   /** false: tıklamada koordinat kopyalama ve tıklama izi kapalı (ör. çizim yaparken). */
   clickTools?: boolean | (() => boolean);
+  /** Sağ üstteki kontrollerin altına eklenecek düğme grubu (ör. ölçüm). */
+  extraControls?: ReactNode;
 }) {
   const { resolved } = useTheme();
   const box = useRef<HTMLDivElement>(null);
@@ -556,6 +558,7 @@ export function GeoMap({
                 <Compass className="size-4" strokeWidth={1.5} style={{ transform: `rotate(${-cam.bearing - 45}deg)` }} />
               </CtrlBtn>
             </div>
+            {extraControls && <div className="flex flex-col overflow-hidden rounded-md border border-separator bg-bg-grouped-secondary shadow-sm">{extraControls}</div>}
           </div>
         )}
 
@@ -567,8 +570,12 @@ export function GeoMap({
               <span className="tabular-nums">{fmtCoord(cam.lat, cam.lng)}</span>
               <span className="text-label-quaternary">·</span><span className="tabular-nums">z{cam.zoom.toFixed(1)}</span>
               {cam.pitch > 1 && <><span className="text-label-quaternary">·</span><span className="text-accent tabular-nums">3B {Math.round(cam.pitch)}°</span></>}
+              {/* Atıf: OpenStreetMap lisansı gereği sayfada kalır */}
+              <span className="text-label-quaternary">·</span>
+              <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" title="Harita verisi: OpenStreetMap katkıcıları · OpenFreeMap"
+                className="font-sans text-label-tertiary hover:text-label">© OSM</a>
             </div>
-            {/* Sağ alt: imlecin konumu (tıklayınca kopyalanır) + atıf düğmesi */}
+            {/* Sağ alt: imlecin konumu (tıklayınca kopyalanır) */}
             <div style={{ right: 12 + insetRight }} className="absolute bottom-3 z-30 flex items-center gap-1.5 transition-[right] duration-200">
               {(ptr || copied) && (
                 <div aria-live="polite"
@@ -583,16 +590,6 @@ export function GeoMap({
                   )}
                 </div>
               )}
-              {/* Atıf: OpenStreetMap lisansı gereği sayfada kalır; yalnızca üstüne gelince açılır. */}
-              <div className="group relative">
-                <button type="button" aria-label="Harita verisi kaynağı" className="grid size-6 place-items-center rounded-full border border-separator bg-bg-grouped-secondary/90 text-label-tertiary shadow-sm backdrop-blur-sm hover:text-label">
-                  <Info className="size-3.5" strokeWidth={1.75} />
-                </button>
-                <div className="invisible absolute right-0 bottom-full mb-1.5 rounded-md border border-separator bg-bg-grouped-secondary px-2 py-1 text-caption2 whitespace-nowrap text-label-secondary opacity-0 shadow-md transition-opacity group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100">
-                  <a href="https://openfreemap.org" target="_blank" rel="noreferrer" className="hover:text-label">OpenFreeMap</a>{' '}
-                  <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="hover:text-label">© OpenStreetMap</a>
-                </div>
-              </div>
             </div>
           </>
         )}
