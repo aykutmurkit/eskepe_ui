@@ -6,6 +6,8 @@ import { Avatar, Badge, Button, DensityLegend, GeoMap, Progress, Switch, Tabs, t
 import { cn } from '@/lib/cn';
 import { useMediaQuery } from '@/lib/theme';
 import { useToast } from '@/lib/toast';
+import { RoutePanel, useRoutePlanner } from './RoutePlanner';
+import { MapSearch, useFound } from './MapSearch';
 
 /* ───────── Veri: Istanbul'da dağıtım araçları (deterministik, canlı ilerler) ───────── */
 
@@ -109,9 +111,10 @@ const kindLabel: Record<VKind, string> = { van: 'Panelvan', car: 'Binek', moto: 
 
 /* ───────── Sağdaki ikon menüsü ───────── */
 
-type PanelKey = 'vehicles' | 'depots' | 'layers' | 'events';
+type PanelKey = 'vehicles' | 'route' | 'depots' | 'layers' | 'events';
 const rail: { key: PanelKey; label: string; icon: LucideIcon }[] = [
   { key: 'vehicles', label: 'Araçlar', icon: Truck },
+  { key: 'route', label: 'Rota planla', icon: Route },
   { key: 'depots', label: 'Depolar', icon: Warehouse },
   { key: 'layers', label: 'Katmanlar', icon: Layers },
   { key: 'events', label: 'Olaylar', icon: Activity },
@@ -158,6 +161,17 @@ export function MapPage() {
   const [hex3d, setHex3d] = useState(false);
   const density = useMemo<MapDensity | null>(() => (layers.density ? { points: orderPoints, resolution: Number(hexRes), extrude: hex3d, unit: 'sipariş' } : null), [layers.density, hexRes, hex3d]);
   const [full, setFull] = useState(false);
+  const rp = useRoutePlanner();
+  const [found, setFoundPlace] = useFound();
+  // Kadraj: en son hesaplanan rota ya da aranan yer (hangisi daha yeniyse)
+  const [fit, setFit] = useState<{ key: string; coords: [number, number][] } | null>(null);
+  useEffect(() => { if (rp.fit) setFit(rp.fit); }, [rp.fit]);
+  const fp = found?.place, fb = found?.boundary;
+  useEffect(() => {
+    if (!fp) return;
+    if (fb) setFit({ key: `area-${fp.id}`, coords: [[fb.bbox[0], fb.bbox[1]], [fb.bbox[2], fb.bbox[3]]] });
+    else { const [x, y] = fp.coord, d = 0.004; setFit({ key: `pt-${fp.id}`, coords: [[x - d, y - d], [x + d, y + d]] }); }
+  }, [fp, fb]);
   const [clock, setClock] = useState(() => new Date());
   // Geniş ekranda paneller haritayı iter; daha darda haritanın üstünde yüzer.
   const roomy = useMediaQuery('(min-width: 1536px)');
@@ -194,10 +208,16 @@ export function MapPage() {
       // Yalnızca hareket eden (ya da gecikmeli ilerleyen) araçlarda yön oku.
       heading: v.state === 'moving' || v.state === 'delayed' ? v.heading : undefined,
     })) : []),
-  ], [list, layers.depots, layers.vehicles, layers.labels]);
-  const routes = useMemo<MapRoute[]>(() => (layers.routes && sel ? [{ id: sel.id, coords: sel.route, done: sel.done }] : []), [layers.routes, sel]);
+    ...rp.markers,
+    ...(fp ? [{ id: 'found', lng: fp.coord[0], lat: fp.coord[1], title: fp.name, subtitle: fp.kind, icon: MapPin, tone: 'accent' as MapTone }] : []),
+  ], [list, layers.depots, layers.vehicles, layers.labels, rp.markers, fp]);
+  const routes = useMemo<MapRoute[]>(() => [
+    ...(layers.routes && sel ? [{ id: sel.id, coords: sel.route, done: sel.done }] : []),
+    ...rp.routes,
+  ], [layers.routes, sel, rp.routes]);
 
   const select = (id: string | null) => {
+    if (id?.startsWith('wp-') || id === 'found') return; // rota noktaları ve arama sonucu seçilmez
     if (id && depots.some((d) => d.id === id)) { setPanel('depots'); setSelected(null); return; }
     setSelected(id);
     // Dar ekranda iki panel haritayı kapatmasın: detay açılınca liste paneli kapanır.
@@ -215,11 +235,21 @@ export function MapPage() {
         <GeoMap bare className="h-full" height="100%" initial={{ lng: 29.03, lat: 41.02, zoom: 10.3 }} markers={markers} routes={routes} density={density}
           selected={selected} onSelect={select} popup={false} flyZoom={13}
           // Paneller haritanın üstündeyse, görünen alanın ortasına uç ve kontrolleri panelin dışına al.
-          flyOffset={roomy ? [0, 0] : [((selected ? 340 : 0) - (panel ? 340 : 0)) / 2, 0]} insetRight={!roomy && panel ? 340 : 0} />
+          flyOffset={roomy ? [0, 0] : [((selected ? 340 : 0) - (panel ? 340 : 0)) / 2, 0]} insetRight={!roomy && panel ? 340 : 0}
+          // Rota planlayıcı: tıklama nokta ekler, alternatif rotalar seçilebilir, yeni rota kadraja sığdırılır.
+          onMapClick={panel === 'route' ? rp.mapClick : undefined} picking={panel === 'route' && rp.pickIdx != null}
+          onRouteClick={rp.onRouteClick} fit={fit} area={fb?.geometry ?? null}
+          // Arama kartı (sağ üst) açıkken alan kartın solunda kalsın.
+          fitPadding={{ top: 72, bottom: 72, left: 60 + (!roomy && sel ? 352 : 0), right: 70 + (!roomy && panel ? 340 : 0) + (fp ? 330 : 0) }} />
 
         {/* Sol üst: filo özeti */}
-        <div className="pointer-events-none absolute top-3 z-30 flex flex-wrap gap-2 transition-[left] duration-200" style={{ left: !roomy && sel ? 352 : 12, right: 60 + (!roomy && panel ? 340 : 0) }}>
-          <div className="pointer-events-auto flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-separator bg-bg-grouped-secondary/95 px-3 py-1.5 shadow-sm backdrop-blur-sm">
+        {/* Sağ üst: yer arama (harita kontrollerinin solunda) */}
+        <div className="pointer-events-none absolute top-3 z-40 transition-[right] duration-200" style={{ right: 54 + (!roomy && panel ? 340 : 0) }}>
+          <MapSearch found={found} onPick={setFoundPlace} onRoute={(role, pl) => { rp.placeAt(role, pl); setPanel('route'); }} />
+        </div>
+
+        <div className="pointer-events-none absolute top-3 z-30 flex flex-wrap gap-2 transition-[left] duration-200" style={{ left: !roomy && sel ? 352 : 12, right: 54 + 330 + (!roomy && panel ? 340 : 0) }}>
+          <div className="pointer-events-auto flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1 self-start rounded-md border border-separator bg-bg-grouped-secondary/95 px-3 py-1.5 shadow-sm backdrop-blur-sm">
             <span className="text-subheadline font-semibold tabular-nums">{fleet.length} araç</span>
             <span className="h-4 w-px bg-separator" />
             {(['moving', 'idle', 'delayed', 'offline'] as VState[]).map((s) => (
@@ -232,7 +262,7 @@ export function MapPage() {
           </div>
           {/* Hızlı katman: H3 yoğunluk (ayrıntılı ayarlar Katmanlar panelinde) */}
           <button type="button" aria-pressed={layers.density} onClick={() => setLayers((l) => ({ ...l, density: !l.density }))}
-            className={cn('pointer-events-auto flex h-8 items-center gap-1.5 self-start rounded-md border px-2.5 text-footnote font-medium shadow-sm backdrop-blur-sm transition-colors',
+            className={cn('pointer-events-auto flex h-9 items-center gap-1.5 self-start rounded-md border px-2.5 text-footnote font-medium shadow-sm backdrop-blur-sm transition-colors',
               layers.density ? 'border-transparent bg-primary text-on-primary' : 'border-separator bg-bg-grouped-secondary/95 text-label-secondary hover:text-label')}>
             <Hexagon className="size-3.5" strokeWidth={1.75} />Yoğunluk
           </button>
@@ -257,6 +287,7 @@ export function MapPage() {
             <button type="button" aria-label="Paneli kapat" onClick={() => setPanel(null)} className="grid size-7 place-items-center rounded-md text-label-tertiary hover:bg-fill-tertiary hover:text-label"><X className="size-4" strokeWidth={1.75} /></button>
           </header>
           <div className="min-h-0 flex-1 overflow-y-auto">
+            {panel === 'route' && <RoutePanel rp={rp} />}
             {panel === 'vehicles' && (
               <>
                 <PanelSection title="Arama">

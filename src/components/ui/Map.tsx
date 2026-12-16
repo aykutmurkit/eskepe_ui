@@ -20,6 +20,8 @@ export type MapMarker = {
   icon?: LucideIcon;
   /** Gidiş yönü (derece, 0 = kuzey, saat yönünde). Verilirse dairenin kenarında yön oku çizilir. */
   heading?: number;
+  /** Rota noktası: ton renginde, içinde bu kısa metin (A, 1, B…) olan yuvarlak iğne. */
+  pin?: string;
 };
 /**
  * H3 (Uber) altıgen yoğunluk katmanı: noktalar verilen çözünürlükteki peteklere toplanır.
@@ -27,7 +29,10 @@ export type MapMarker = {
  */
 export type MapDensity = { points: [number, number, number?][]; resolution: number; extrude?: boolean; unit?: string };
 /** Haritada çizilecek rota. `done` kısmı düz, kalan kısım kesikli çizilir. */
-export type MapRoute = { id: string; coords: [number, number][]; done?: [number, number][]; color?: string };
+/** plan: kesikli plan çizgisi (done ile tamamlanan kısım dolu) · solid: dolu, çerçeveli rota · alt: gri alternatif (tıklanabilir). */
+export type MapRoute = { id: string; coords: [number, number][]; done?: [number, number][]; color?: string; variant?: 'plan' | 'solid' | 'alt' };
+/** Haritada vurgulanacak alan (ör. il/mahalle sınırı), GeoJSON geometri. */
+export type MapArea = { type: 'Polygon' | 'MultiPolygon'; coordinates: number[][][] | number[][][][] };
 export type MapCamera = { lng: number; lat: number; zoom: number; pitch?: number; bearing?: number };
 export type MapPreset = MapCamera & { label: string };
 
@@ -69,7 +74,9 @@ const ROUTE_SRC = 'esk-routes';
 /** Rotaları tek bir GeoJSON kaynağına yazar; katmanlar yoksa ekler. */
 function syncRoutes(map: MLMap, routes: MapRoute[]) {
   const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#4F46E5';
-  const features = routes.flatMap((r) => [
+  const features = routes.flatMap((r) => r.variant === 'solid' || r.variant === 'alt' ? [
+    { type: 'Feature' as const, properties: { kind: r.variant === 'alt' ? 'alt' : 'done', id: r.id, color: r.color ?? accent }, geometry: { type: 'LineString' as const, coordinates: r.coords } },
+  ] : [
     { type: 'Feature' as const, properties: { kind: 'plan', color: r.color ?? accent }, geometry: { type: 'LineString' as const, coordinates: r.coords } },
     ...(r.done && r.done.length > 1 ? [{ type: 'Feature' as const, properties: { kind: 'done', color: r.color ?? accent }, geometry: { type: 'LineString' as const, coordinates: r.done } }] : []),
   ]);
@@ -78,12 +85,30 @@ function syncRoutes(map: MLMap, routes: MapRoute[]) {
   if (src) { src.setData(data); return; }
   map.addSource(ROUTE_SRC, { type: 'geojson', data });
   const before = map.getStyle().layers?.find((l) => l.type === 'symbol')?.id;
+  map.addLayer({ id: 'esk-routes-alt-casing', type: 'line', source: ROUTE_SRC, filter: ['==', ['get', 'kind'], 'alt'],
+    layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 7, 'line-opacity': 0.8 } }, before);
+  map.addLayer({ id: 'esk-routes-alt', type: 'line', source: ROUTE_SRC, filter: ['==', ['get', 'kind'], 'alt'],
+    layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#94A3B8', 'line-width': 4.5 } }, before);
   map.addLayer({ id: 'esk-routes-plan', type: 'line', source: ROUTE_SRC, filter: ['==', ['get', 'kind'], 'plan'],
     layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 3, 'line-opacity': 0.55, 'line-dasharray': [1.5, 1.5] } }, before);
   map.addLayer({ id: 'esk-routes-casing', type: 'line', source: ROUTE_SRC, filter: ['==', ['get', 'kind'], 'done'],
     layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 7, 'line-opacity': 0.9 } }, before);
   map.addLayer({ id: 'esk-routes-done', type: 'line', source: ROUTE_SRC, filter: ['==', ['get', 'kind'], 'done'],
     layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 4 } }, before);
+}
+
+const AREA_SRC = 'esk-area';
+/** Seçilen yerin sınırı: soluk dolgu + çizgi. */
+function syncArea(map: MLMap, area: MapArea | null) {
+  const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#4F46E5';
+  const data = { type: 'FeatureCollection' as const, features: area ? [{ type: 'Feature' as const, properties: {}, geometry: area }] : [] };
+  const src = map.getSource(AREA_SRC) as GeoJSONSource | undefined;
+  if (src) { src.setData(data as never); return; }
+  map.addSource(AREA_SRC, { type: 'geojson', data: data as never });
+  const before = map.getStyle().layers?.find((l) => l.type === 'symbol')?.id;
+  map.addLayer({ id: 'esk-area-fill', type: 'fill', source: AREA_SRC, paint: { 'fill-color': accent, 'fill-opacity': 0.1 } }, before);
+  map.addLayer({ id: 'esk-area-casing', type: 'line', source: AREA_SRC, layout: { 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 4.5, 'line-opacity': 0.85 } }, before);
+  map.addLayer({ id: 'esk-area-line', type: 'line', source: AREA_SRC, layout: { 'line-join': 'round' }, paint: { 'line-color': accent, 'line-width': 2.2 } }, before);
 }
 
 /* Petek renk rampası: az → çok (vurgu tonundan sıcak renklere). */
@@ -156,6 +181,7 @@ const NO_ROUTES: MapRoute[] = [];
 export function GeoMap({
   initial, markers = NO_MARKERS, selected, onSelect, presets, height = 420, buildings = true, globe: globeInit = false, className, flyZoom,
   routes = NO_ROUTES, popup = true, bare = false, flyOffset = [0, 60], insetRight = 0, density = null,
+  fit = null, fitPadding, onMapClick, onRouteClick, picking = false, area = null,
 }: {
   initial: MapCamera; markers?: MapMarker[]; selected?: string | null; onSelect?: (id: string | null) => void;
   presets?: MapPreset[]; height?: number | string; buildings?: boolean; globe?: boolean; className?: string;
@@ -172,6 +198,17 @@ export function GeoMap({
   insetRight?: number;
   /** H3 petek yoğunluk katmanı; null ise gizli. */
   density?: MapDensity | null;
+  /** key değişince haritayı bu noktaları kapsayacak şekilde kadrajlar (ör. yeni hesaplanan rota). */
+  fit?: { key: string; coords: [number, number][] } | null;
+  fitPadding?: { top: number; right: number; bottom: number; left: number };
+  /** Boş bir yere tıklanınca koordinat. */
+  onMapClick?: (c: [number, number]) => void;
+  /** Gri alternatif rotaya tıklanınca rota kimliği. */
+  onRouteClick?: (id: string) => void;
+  /** Nokta seçme modu: imleç artı işaretine döner. */
+  picking?: boolean;
+  /** Vurgulanan alan (sınır); null ise gizli. */
+  area?: MapArea | null;
 }) {
   const { resolved } = useTheme();
   const box = useRef<HTMLDivElement>(null);
@@ -188,8 +225,8 @@ export function GeoMap({
   const [preset, setPreset] = useState(presets?.[0]?.label);
   const [hexGeo, setHexGeo] = useState<HexGeo | null>(null);
   const [hexHover, setHexHover] = useState<{ x: number; y: number; v: number } | null>(null);
-  const opts = useRef({ is3d, isGlobe, theme: resolved, markers, onSelect, routes, flyZoom, flyOffset, hexGeo, extrude: !!density?.extrude });
-  opts.current = { is3d, isGlobe, theme: resolved, markers, onSelect, routes, flyZoom, flyOffset, hexGeo, extrude: !!density?.extrude };
+  const opts = useRef({ is3d, isGlobe, theme: resolved, markers, onSelect, routes, flyZoom, flyOffset, hexGeo, extrude: !!density?.extrude, onMapClick, onRouteClick, area });
+  opts.current = { is3d, isGlobe, theme: resolved, markers, onSelect, routes, flyZoom, flyOffset, hexGeo, extrude: !!density?.extrude, onMapClick, onRouteClick, area };
 
   const project = useCallback(() => {
     const map = mapRef.current;
@@ -226,6 +263,7 @@ export function GeoMap({
         const o = opts.current;
         if (buildings) addBuildings(m, o.theme, o.is3d);
         m.setProjection({ type: o.isGlobe ? 'globe' : 'mercator' });
+        syncArea(m, o.area);
         syncRoutes(m, o.routes);
         syncHex(m, o.hexGeo, o.extrude);
         setReady(true);
@@ -237,7 +275,14 @@ export function GeoMap({
         m.on('mouseleave', id, () => setHexHover(null));
       }
       m.on('resize', project);
-      m.on('click', () => opts.current.onSelect?.(null));
+      m.on('click', (e) => {
+        opts.current.onSelect?.(null);
+        const alt = m.getLayer('esk-routes-alt') ? m.queryRenderedFeatures([[e.point.x - 6, e.point.y - 6], [e.point.x + 6, e.point.y + 6]], { layers: ['esk-routes-alt'] })[0] : undefined;
+        if (alt) { opts.current.onRouteClick?.(String(alt.properties?.id)); return; }
+        opts.current.onMapClick?.([e.lngLat.lng, e.lngLat.lat]);
+      });
+      m.on('mouseenter', 'esk-routes-alt', () => { m.getCanvas().style.cursor = 'pointer'; });
+      m.on('mouseleave', 'esk-routes-alt', () => { m.getCanvas().style.cursor = ''; });
       m.on('error', (e) => { if (String(e.error?.message ?? '').includes('Failed to fetch')) setFailed('Harita karoları yüklenemedi. Bağlantınızı kontrol edin.'); });
     })().catch(() => setFailed('Harita yüklenemedi.'));
     return () => { alive = false; map?.remove(); mapRef.current = null; };
@@ -255,6 +300,20 @@ export function GeoMap({
 
   useEffect(() => { project(); }, [markers, project]);
   useEffect(() => { if (ready && styleOk.current && mapRef.current) syncRoutes(mapRef.current, routes); }, [routes, ready]);
+  useEffect(() => { if (ready && styleOk.current && mapRef.current) syncArea(mapRef.current, area); }, [area, ready]);
+
+  /* Kadrajla: yeni rota gelince hepsini kapsayacak şekilde sığdır. */
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready || !fit || fit.coords.length < 2) return;
+    let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
+    for (const [x, y] of fit.coords) { w = Math.min(w, x); e = Math.max(e, x); s = Math.min(s, y); n = Math.max(n, y); }
+    map.resize();
+    map.fitBounds([[w, s], [e, n]], { padding: fitPadding ?? 60, duration: 1200, maxZoom: 15, pitch: map.getPitch() });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fit?.key, ready]);
+
+  useEffect(() => { const c = mapRef.current?.getCanvas(); if (c) c.style.cursor = picking ? 'crosshair' : ''; }, [picking, ready]);
 
   /* Yoğunluk: noktaları H3 peteklerine topla (h3-js yalnızca gerekince yüklenir). */
   useEffect(() => {
@@ -339,7 +398,9 @@ export function GeoMap({
                   {m.title}{m.subtitle && <span className="ml-1.5 font-normal opacity-70">{m.subtitle}</span>}
                 </span>
               )}
-              {m.icon ? (
+              {m.pin ? (
+                <span className={cn('relative grid size-7 place-items-center rounded-full text-caption1 font-bold text-white shadow-md ring-[2.5px] ring-white transition-transform', t.dot, active && 'scale-125')}>{m.pin}</span>
+              ) : m.icon ? (
                 <span className="relative grid size-8 place-items-center">
                   {(m.pulse || active) && <span className={cn('absolute inset-0 animate-ping rounded-full', t.ring)} />}
                   {m.heading != null && (
