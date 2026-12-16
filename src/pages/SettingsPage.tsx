@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Bell, Check, CreditCard, Globe, Mail, Monitor, Moon, Palette, Plug, Smartphone, Store, Sun, Trash2, Truck, Webhook } from 'lucide-react';
+import { Bell, Check, CreditCard, Eye, Globe, Mail, Monitor, Moon, Palette, Plug, Smartphone, Store, Sun, Sunset, Trash2, Truck, Webhook } from 'lucide-react';
 import { Alert, Button, Card, CardHeader, ListRow, PageHeader, Section, Segmented, Select, Slider, Switch, TextField } from '@/components/ui';
 import { accents, useTheme, type AccentKey, type ColorMode } from '@/lib/theme';
 import { cn } from '@/lib/cn';
@@ -59,26 +59,36 @@ function General() {
 }
 
 function Appearance() {
-  const { colorMode, setColorMode, accent, setAccent, resolved } = useTheme();
+  const { colorMode, setColorMode, accent, setAccent, resolved, colorBlind, setColorBlind } = useTheme();
   const [density, setDensity] = useState(50);
   const modes: { value: ColorMode; label: string; icon: typeof Sun }[] = [
-    { value: 'light', label: 'Açık', icon: Sun }, { value: 'dark', label: 'Koyu', icon: Moon }, { value: 'system', label: 'Sistem', icon: Monitor },
+    { value: 'light', label: 'Açık', icon: Sun }, { value: 'warm', label: 'Gece', icon: Sunset }, { value: 'dark', label: 'Koyu', icon: Moon }, { value: 'system', label: 'Sistem', icon: Monitor },
   ];
+  // Önizleme renkleri: zemin, kart, kenarlık
+  const pv = (v: ColorMode) => v === 'dark' ? ['#0F1115', '#16181D', '#262A31'] : v === 'warm' ? ['#F4F1E8', '#FAF8F2', '#E7E2D6'] : ['#F8F9FA', '#FFFFFF', '#E5E7EB'];
   return (
     <>
       <Card>
         <CardHeader title="Görünüm" subtitle="Panel genelinde geçerli" />
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {modes.map((m) => (
             <button key={m.value} type="button" onClick={() => setColorMode(m.value)} className="pressable flex flex-col items-center gap-2">
               <span className={cn('relative h-24 w-full overflow-hidden rounded-lg border', colorMode === m.value ? 'border-accent ring-3 ring-accent/15' : 'border-separator')}
-                style={{ background: m.value === 'light' ? '#F8F9FA' : m.value === 'dark' ? '#0F1115' : 'linear-gradient(90deg,#F8F9FA 50%,#0F1115 50%)' }}>
-                <span className="absolute top-3 bottom-3 left-3 w-8 rounded-xs border" style={{ background: m.value === 'dark' ? '#16181D' : '#fff', borderColor: m.value === 'dark' ? '#262A31' : '#E5E7EB' }} />
-                <span className="absolute top-3 right-3 left-14 h-12 rounded-xs border" style={{ background: m.value === 'dark' ? '#16181D' : '#fff', borderColor: m.value === 'dark' ? '#262A31' : '#E5E7EB' }} />
+                style={{ background: m.value === 'system' ? 'linear-gradient(90deg,#F8F9FA 50%,#0F1115 50%)' : pv(m.value)[0] }}>
+                <span className="absolute top-3 bottom-3 left-3 w-8 rounded-xs border" style={{ background: pv(m.value === 'system' ? 'light' : m.value)[1], borderColor: pv(m.value === 'system' ? 'light' : m.value)[2] }} />
+                <span className="absolute top-3 right-3 left-14 h-12 rounded-xs border" style={{ background: pv(m.value === 'system' ? 'dark' : m.value)[1], borderColor: pv(m.value === 'system' ? 'dark' : m.value)[2] }} />
               </span>
               <span className="inline-flex items-center gap-1.5 text-subheadline"><m.icon className="size-4 text-label-tertiary" strokeWidth={1.5} />{m.label}</span>
             </button>
           ))}
+        </div>
+      </Card>
+      <Card>
+        <CardHeader title="Erişilebilirlik" />
+        <div className="flex items-center gap-3">
+          <Eye className="size-4 text-label-secondary" strokeWidth={1.75} />
+          <span className="flex-1 text-subheadline font-medium">Renk Körlüğü</span>
+          <Switch checked={colorBlind} onChange={setColorBlind} label="Renk Körlüğü" />
         </div>
       </Card>
       <Card>

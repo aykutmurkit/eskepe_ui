@@ -520,7 +520,7 @@ export function GeoMap({
               style={{ transform: `translate(${p.x - 14}px, ${p.y - 14}px)` }}>
               <g fill="none" strokeLinecap="round">
                 <g stroke="white" strokeWidth={4} strokeOpacity={0.95}><path d="M14 2.5v6.5M14 19v6.5M2.5 14h6.5M19 14h6.5" /><circle cx="14" cy="14" r="3.4" /></g>
-                <g stroke="#EF4444" strokeWidth={1.9}><path d="M14 2.5v6.5M14 19v6.5M2.5 14h6.5M19 14h6.5" /><circle cx="14" cy="14" r="3.4" /></g>
+                <g className="stroke-danger" strokeWidth={1.9}><path d="M14 2.5v6.5M14 19v6.5M2.5 14h6.5M19 14h6.5" /><circle cx="14" cy="14" r="3.4" /></g>
               </g>
             </svg>
           );

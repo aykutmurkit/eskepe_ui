@@ -1,17 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Monitor, Moon, SunMedium } from 'lucide-react';
+import { Check, Eye, Monitor, Moon, SunMedium, Sunset } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { accents, useTheme, type AccentKey, type ColorMode } from '@/lib/theme';
 
 const modes: { value: ColorMode; label: string; icon: typeof Moon }[] = [
   { value: 'light', label: 'Açık', icon: SunMedium },
+  { value: 'warm', label: 'Gece', icon: Sunset },
   { value: 'dark', label: 'Koyu', icon: Moon },
   { value: 'system', label: 'Sistem', icon: Monitor },
 ];
 
 /** Görünüm menüsü: tek ikon düğme; içinde açık/koyu/sistem ve marka rengi. */
 export function AccentPicker() {
-  const { accent, setAccent, resolved, colorMode, setColorMode } = useTheme();
+  const { accent, setAccent, resolved, colorMode, setColorMode, palette, colorBlind, setColorBlind } = useTheme();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -23,7 +24,7 @@ export function AccentPicker() {
     return () => { document.removeEventListener('mousedown', on); document.removeEventListener('keydown', key); };
   }, [open]);
 
-  const Current = resolved === 'dark' ? Moon : SunMedium;
+  const Current = palette === 'dark' ? Moon : palette === 'warm' ? Sunset : SunMedium;
 
   return (
     <div ref={ref} className="relative">
@@ -42,6 +43,16 @@ export function AccentPicker() {
               {colorMode === m.value && <Check className="size-4 text-accent" strokeWidth={2} />}
             </button>
           ))}
+          <div className="my-1.5 border-t border-separator" />
+          <p className="px-2 pt-1 pb-1 text-caption2 font-medium text-label-tertiary">Erişilebilirlik</p>
+          <button type="button" role="switch" aria-checked={colorBlind} onClick={() => setColorBlind(!colorBlind)}
+            className="flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-left text-subheadline hover:bg-fill-tertiary">
+            <Eye className="size-4 shrink-0 text-label-secondary" strokeWidth={1.5} />
+            <span className="flex-1">Renk Körlüğü</span>
+            <span className={cn('relative h-5 w-8 shrink-0 rounded-full transition-colors', colorBlind ? 'bg-accent' : 'bg-fill')}>
+              <span className={cn('absolute top-0.5 size-4 rounded-full bg-white shadow-sm transition-[left]', colorBlind ? 'left-3.5' : 'left-0.5')} />
+            </span>
+          </button>
           <div className="my-1.5 border-t border-separator" />
           <p className="px-2 pt-1 pb-1 text-caption2 font-medium text-label-tertiary">Marka rengi</p>
           {(Object.keys(accents) as AccentKey[]).map((k) => (

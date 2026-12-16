@@ -40,7 +40,8 @@ export function Shell() {
   const toggleSidebar = () => (wide ? setHidden((h) => !h) : setDrawer(true));
 
   return (
-    <div className="min-h-screen">
+    // Tam ekran sayfalarda belge hiç kaymasın (kaydırma yalnızca panellerin içinde).
+    <div className={cn('min-h-screen', fullBleed && 'h-dvh overflow-hidden')}>
       {/* Düz kenar çubuğu (masaüstü) */}
       {wide && (
         <aside aria-label="Kenar çubuğu"
@@ -85,7 +86,8 @@ export function Shell() {
 
         <div className={cn('transition-[padding] duration-200 ease-spring', docked && panel && 'pr-[380px]')}>
         {/* Tam ekran sayfalar (ör. gelişmiş harita) kenar boşluğu olmadan araç çubuğunun altını doldurur. */}
-        <main className={fullBleed ? 'h-[calc(100dvh-3.5rem)] overflow-hidden' : 'mx-auto max-w-[1440px] px-4 pt-6 pb-12 sm:px-6'}>
+        {/* Araç çubuğu 56 px + 1 px alt kenarlık = 57 px; eksik düşülürse sayfa 1 px taşar ve kaydırma çubuğu çıkar. */}
+        <main className={fullBleed ? 'h-[calc(100dvh-3.5rem-1px)] overflow-hidden' : 'mx-auto max-w-[1440px] px-4 pt-6 pb-12 sm:px-6'}>
           <Suspense fallback={<div className={cn('grid place-items-center', fullBleed ? 'h-full' : 'h-64')}><BrandLoader size={40} label="Sayfa yükleniyor" /></div>}>
             <div key={loc.pathname} className={cn('animate-fade-in', fullBleed && 'h-full')}>
               <Outlet />

@@ -10,12 +10,15 @@
       (function () {
         var m = localStorage.getItem('esk.mode') || 'system';
         if (m === 'dark' || (m === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.classList.add('dark');
+        if (m === 'warm') document.documentElement.classList.add('warm');
+        if (localStorage.getItem('esk.cvd') === '1') document.documentElement.classList.add('cvd');
       })();
     </script>
     <style>
       /* Açılış yükleyicisi: JS gelmeden önce saf CSS ile; React ilk çizimde #root içeriğini değiştirir. */
       #boot { position: fixed; inset: 0; display: grid; place-items: center; background: #F8F9FA; color: #111827; }
       html.dark #boot { background: #0F1115; color: #F3F4F6; }
+      html.warm #boot { background: #F5F3EC; color: #2E2A24; }
       #boot path { stroke-dasharray: 100; animation: boot-draw 2.2s ease-in-out infinite; }
       @keyframes boot-draw {
         0% { stroke-dashoffset: 100; fill-opacity: 0; opacity: 1; }

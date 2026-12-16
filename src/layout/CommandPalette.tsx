@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { CornerDownLeft, Moon, Search, Sun, type LucideIcon } from 'lucide-react';
+import { CornerDownLeft, Eye, Moon, Search, Sun, Sunset, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { useTheme } from '@/lib/theme';
 import { flatNav } from './nav';
@@ -11,7 +11,7 @@ type Cmd = { id: string; title: string; group: string; icon: LucideIcon; hint?: 
 /** ⌘K / Ctrl+K komut paleti: sayfalar ve hızlı eylemler. */
 export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const nav = useNavigate();
-  const { resolved, setColorMode } = useTheme();
+  const { resolved, setColorMode, palette, colorBlind, setColorBlind } = useTheme();
   const [q, setQ] = useState('');
   const [idx, setIdx] = useState(0);
   const listRef = useRef<HTMLUListElement>(null);
@@ -19,7 +19,9 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   const all = useMemo<Cmd[]>(() => [
     ...flatNav.map((n) => ({ id: n.to, title: n.title, group: n.group, icon: n.icon, hint: n.description, run: () => nav(n.to) })),
     { id: 'theme', title: resolved === 'dark' ? 'Açık moda geç' : 'Koyu moda geç', group: 'Eylemler', icon: resolved === 'dark' ? Sun : Moon, run: () => setColorMode(resolved === 'dark' ? 'light' : 'dark') },
-  ], [nav, resolved, setColorMode]);
+    { id: 'warm', title: palette === 'warm' ? 'Gece modundan çık' : 'Gece moduna geç', group: 'Eylemler', icon: Sunset, run: () => setColorMode(palette === 'warm' ? 'light' : 'warm') },
+    { id: 'cvd', title: colorBlind ? 'Renk Körlüğü modunu kapat' : 'Renk Körlüğü modunu aç', group: 'Eylemler', icon: Eye, run: () => setColorBlind(!colorBlind) },
+  ], [nav, resolved, setColorMode, palette, colorBlind, setColorBlind]);
 
   const items = useMemo(() => {
     const s = q.trim().toLocaleLowerCase('tr-TR');

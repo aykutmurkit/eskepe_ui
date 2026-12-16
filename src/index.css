@@ -121,6 +121,76 @@
   color-scheme: dark;
 }
 
+/* Sıcak tema: göz yormayan kırık beyaz zemin, sıcak gri metin, düşük kontrastlı kenarlıklar */
+.warm {
+  --primary: #2e2a24;
+  --on-primary: #faf8f2;
+
+  --label: #2e2a24;
+  --label-secondary: #6b6357;
+  --label-tertiary: #9a9284;
+  --label-quaternary: #d5cfc2;
+
+  --bg: #faf8f2;
+  --bg-secondary: #f4f1e8;
+  --bg-tertiary: #faf8f2;
+  --bg-grouped: #f4f1e8;
+  --bg-grouped-secondary: #faf8f2;
+  --bg-grouped-tertiary: #eeeadf;
+
+  --fill: rgba(62, 54, 40, 0.12);
+  --fill-secondary: rgba(62, 54, 40, 0.08);
+  --fill-tertiary: rgba(62, 54, 40, 0.05);
+  --fill-quaternary: rgba(62, 54, 40, 0.035);
+
+  --separator: #e7e2d6;
+  --separator-opaque: #e7e2d6;
+  --border-strong: #d6cfc0;
+
+  --glass-thin: #faf8f2;
+  --glass-regular: #faf8f2;
+  --glass-thick: #faf8f2;
+  --glass-edge: #e7e2d6;
+  --glass-fallback: #faf8f2;
+
+  --overlay: rgba(46, 42, 36, 0.38);
+
+  --sys-blue: #2f63c8;
+  --sys-green: #2f7a3e;
+  --sys-red: #c23b2f;
+  --sys-orange: #b8561c;
+  --sys-yellow: #a8800c;
+
+  --sh-sm: 0 1px 2px rgba(62, 54, 40, 0.06);
+  --sh-md: 0 4px 8px -2px rgba(62, 54, 40, 0.09), 0 2px 4px -2px rgba(62, 54, 40, 0.05);
+  --sh-lg: 0 12px 24px -6px rgba(62, 54, 40, 0.13), 0 4px 8px -4px rgba(62, 54, 40, 0.06);
+  --sh-xl: 0 24px 48px -12px rgba(62, 54, 40, 0.22);
+}
+/* Haritayı da sıcak zemine yaklaştır. */
+.warm .esk-geomap canvas { filter: sepia(0.2) saturate(0.88) brightness(0.985); }
+
+/* Renk körü dostu durum renkleri (Okabe–Ito paleti): kırmızı–yeşil ayrımına dayanmaz.
+   Başarı = mavimsi yeşil, hata = kızıl turuncu (vermilion), uyarı = sarı turuncu, bilgi = gök mavisi.
+   Bu tonlar protan/deutan görüşte de açıklık ve ton olarak ayrışır. */
+.cvd {
+  --sys-green: #008f68;
+  --sys-red: #c8501a;
+  --sys-orange: #a86f00;
+  --sys-yellow: #a88a00;
+  --sys-blue: #0072b2;
+  --sys-teal: #008f68;
+  --sys-mint: #2aa384;
+}
+.dark.cvd {
+  --sys-green: #2ec4a0;
+  --sys-red: #f07a3c;
+  --sys-orange: #f0c040;
+  --sys-yellow: #f0e442;
+  --sys-blue: #56b4e9;
+  --sys-teal: #2ec4a0;
+  --sys-mint: #5fd6b8;
+}
+
 @theme inline {
   --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
