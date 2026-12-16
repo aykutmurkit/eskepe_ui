@@ -13,7 +13,10 @@ const filterMatch: Record<Filter, (s: OrderStatus) => boolean> = {
   closed: (s) => s === 'cancelled' || s === 'refunded',
 };
 
+import { useMockLoad } from '@/lib/loader';
+
 export function OrdersPage() {
+  const [loading] = useMockLoad(1.4);
   const toast = useToast();
   const [rows, setRows] = useState(seed);
   const [q, setQ] = useState('');
@@ -90,7 +93,7 @@ export function OrdersPage() {
           </div>
         )}
 
-        <DataTable rows={visible} columns={columns} rowKey={(o) => o.id} selectable selected={selected} onSelectedChange={setSelected} onRowClick={setDetail} />
+        <DataTable loading={loading} rows={visible} columns={columns} rowKey={(o) => o.id} selectable selected={selected} onSelectedChange={setSelected} onRowClick={setDetail} />
       </Card>
 
       <Drawer open={!!detail} onClose={() => setDetail(null)} title={detail ? `Sipariş ${detail.id}` : ''}

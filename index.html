@@ -12,9 +12,29 @@
         if (m === 'dark' || (m === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.classList.add('dark');
       })();
     </script>
+    <style>
+      /* Açılış yükleyicisi: JS gelmeden önce saf CSS ile; React ilk çizimde #root içeriğini değiştirir. */
+      #boot { position: fixed; inset: 0; display: grid; place-items: center; background: #F8F9FA; color: #111827; }
+      html.dark #boot { background: #0F1115; color: #F3F4F6; }
+      #boot path { stroke-dasharray: 100; animation: boot-draw 2.2s ease-in-out infinite; }
+      @keyframes boot-draw {
+        0% { stroke-dashoffset: 100; fill-opacity: 0; opacity: 1; }
+        50% { stroke-dashoffset: 0; fill-opacity: 0; }
+        70%, 88% { stroke-dashoffset: 0; fill-opacity: 1; opacity: 1; }
+        100% { stroke-dashoffset: 0; fill-opacity: 1; opacity: 0; }
+      }
+      @media (prefers-reduced-motion: reduce) { #boot path { animation: none; stroke-dashoffset: 0; } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div id="boot" role="status" aria-label="eskepe yükleniyor">
+        <svg viewBox="14 14 36 36" width="56" height="56" style="overflow: visible">
+          <path pathLength="100" fill="currentColor" stroke="currentColor" stroke-width="0.9" stroke-linejoin="round" fill-rule="evenodd" d="M 14 32 A 18 18 0 0 1 50 32 L 14 32 Z M 21.96 26.6 A 11.4 11.4 0 0 1 42.04 26.6 Z" />
+          <path pathLength="100" fill="currentColor" stroke="currentColor" stroke-width="0.9" stroke-linejoin="round" d="M 47.59 41.0 A 18 18 0 0 1 16.41 41.0 L 22.13 37.7 A 11.4 11.4 0 0 0 41.87 37.7 Z" />
+        </svg>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

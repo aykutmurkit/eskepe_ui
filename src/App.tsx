@@ -2,6 +2,7 @@ import { lazy } from 'react';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { ThemeProvider } from '@/lib/theme';
 import { ToastProvider } from '@/lib/toast';
+import { LoaderProvider } from '@/lib/loader';
 import { Shell } from '@/layout/Shell';
 import { DashboardPage } from '@/pages/DashboardPage';
 
@@ -23,6 +24,7 @@ const ProfilePage = page(() => import('@/pages/ProfilePage'), 'ProfilePage');
 const SettingsPage = page(() => import('@/pages/SettingsPage'), 'SettingsPage');
 const ComponentsPage = page(() => import('@/pages/ComponentsPage'), 'ComponentsPage');
 const FoundationsPage = page(() => import('@/pages/FoundationsPage'), 'FoundationsPage');
+const LoadersPage = page(() => import('@/pages/LoadersPage'), 'LoadersPage');
 const LoginPage = page(() => import('@/pages/LoginPage'), 'LoginPage');
 const ForbiddenPage = page(() => import('@/pages/StatusPages'), 'ForbiddenPage');
 const NotFoundPage = page(() => import('@/pages/StatusPages'), 'NotFoundPage');
@@ -33,6 +35,7 @@ export function App() {
   return (
     <ThemeProvider>
       <ToastProvider>
+      <LoaderProvider>
         <BrowserRouter>
           <Routes>
             <Route path="login" element={<LoginPage />} />
@@ -52,6 +55,7 @@ export function App() {
               <Route path="account" element={<AccountPage />} />
               <Route path="settings" element={<SettingsPage />} />
               <Route path="components" element={<ComponentsPage />} />
+              <Route path="loaders" element={<LoadersPage />} />
               <Route path="foundations" element={<FoundationsPage />} />
               <Route path="403" element={<ForbiddenPage />} />
               <Route path="errors/401" element={<UnauthorizedPage />} />
@@ -62,6 +66,7 @@ export function App() {
             </Route>
           </Routes>
         </BrowserRouter>
+      </LoaderProvider>
       </ToastProvider>
     </ThemeProvider>
   );

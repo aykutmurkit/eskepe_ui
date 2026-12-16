@@ -14,7 +14,10 @@ const statusInfo: Record<UserStatus, { label: string; tone: Tone }> = {
 const roleTone: Record<Role, Tone> = { Yönetici: 'purple', Editör: 'accent', Destek: 'teal', Görüntüleyici: 'gray' };
 const roles: Role[] = ['Yönetici', 'Editör', 'Destek', 'Görüntüleyici'];
 
+import { useMockLoad } from '@/lib/loader';
+
 export function UsersPage() {
+  const [loading] = useMockLoad(1.4);
   const toast = useToast();
   const [rows, setRows] = useState(seed);
   const [q, setQ] = useState('');
@@ -74,7 +77,7 @@ export function UsersPage() {
           <Select className="w-48" value={role} onChange={setRole} aria-label="Rol" options={[{ value: 'all', label: 'Tüm roller' }, ...roles.map((r) => ({ value: r, label: r }))]} />
           <span className="ml-auto text-footnote text-label-secondary">{visible.length} sonuç</span>
         </div>
-        <DataTable rows={visible} columns={columns} rowKey={(u) => u.id} pageSize={10} />
+        <DataTable loading={loading} rows={visible} columns={columns} rowKey={(u) => u.id} pageSize={10} />
       </Card>
 
       <InviteModal open={invite} onClose={() => setInvite(false)} onInvite={(name, email, r) => {

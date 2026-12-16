@@ -5,6 +5,7 @@ import { Avatar, Badge, BarChart, Button, Card, CardHeader, DonutChart, IconTile
 import { activity, months, orderStatus, orders, ordersByChannel, products, relTime, revenueLastYear, revenueThisYear, trafficSources, weekDays, type Activity } from '@/data/mock';
 import { compact, tl } from '@/lib/cn';
 import { useToast } from '@/lib/toast';
+import { useMockLoad } from '@/lib/loader';
 
 const actIcon: Record<Activity['kind'], { icon: LucideIcon; tone: Tone }> = {
   order: { icon: ShoppingBag, tone: 'accent' },
@@ -16,6 +17,9 @@ const actIcon: Record<Activity['kind'], { icon: LucideIcon; tone: Tone }> = {
 
 export function DashboardPage() {
   const toast = useToast();
+  const [l1] = useMockLoad(1);
+  const [l2] = useMockLoad(1.5);
+  const [l3] = useMockLoad(2);
   const [range, setRange] = useState<'6' | '12'>('12');
   const n = Number(range);
   const recent = orders.slice(0, 6);
@@ -40,21 +44,21 @@ export function DashboardPage() {
       </div>
 
       <div className="grid gap-4 xl:grid-cols-3">
-        <Card className="xl:col-span-2">
+        <Card loading={l1} className="xl:col-span-2">
           <CardHeader title="Gelir" subtitle="Bu yıl ve geçen yıl, aylık"
             action={<Segmented size="sm" value={range} onChange={setRange} options={[{ value: '6', label: '6 ay' }, { value: '12', label: '12 ay' }]} />} />
           <LineChart labels={months.slice(-n)} format={(v) => tl.format(v)}
             series={[{ name: '2026', data: revenueThisYear.slice(-n) }, { name: '2025', data: revenueLastYear.slice(-n), color: 'var(--label-tertiary)' }]} />
           <div className="mt-3"><Legend items={[{ name: '2026' }, { name: '2025', color: 'var(--label-tertiary)', dashed: true }]} /></div>
         </Card>
-        <Card>
+        <Card loading={l1}>
           <CardHeader title="Trafik kaynakları" subtitle="Son 30 gün" />
           <DonutChart data={trafficSources} label="ziyaret" center={compact.format(trafficSources.reduce((a, s) => a + s.value, 0))} />
         </Card>
       </div>
 
       <div className="grid gap-4 xl:grid-cols-3">
-        <Card className="xl:col-span-2" padded={false}>
+        <Card loading={l2} className="xl:col-span-2" padded={false}>
           <div className="flex items-center justify-between border-b border-separator px-5 py-4">
             <div>
               <h3 className="text-headline font-semibold">Son siparişler</h3>
@@ -80,7 +84,7 @@ export function DashboardPage() {
             </table>
           </div>
         </Card>
-        <Card>
+        <Card loading={l2}>
           <CardHeader title="Son etkinlik" action={<Bell className="size-4 text-label-tertiary" strokeWidth={1.5} />} />
           <ol className="relative flex flex-col gap-4 before:absolute before:top-2 before:bottom-2 before:left-[13px] before:w-px before:bg-separator">
             {activity.map((a) => {
@@ -100,11 +104,11 @@ export function DashboardPage() {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card>
+        <Card loading={l3}>
           <CardHeader title="Kanala göre siparişler" subtitle="Bu hafta" action={<Legend items={ordersByChannel.map((s) => ({ name: s.name }))} />} />
           <BarChart labels={weekDays} series={ordersByChannel} stacked />
         </Card>
-        <Card>
+        <Card loading={l3}>
           <CardHeader title="Stok uyarıları" subtitle="10 adedin altındaki ürünler" action={<Link to="/products" className="text-subheadline font-medium text-accent hover:underline">Ürünler</Link>} />
           <ul className="flex flex-col gap-4">
             {low.map((p) => (

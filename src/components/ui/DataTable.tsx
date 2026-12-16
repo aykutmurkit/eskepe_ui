@@ -2,7 +2,8 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Inbox } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { Checkbox } from './Form';
-import { EmptyState } from './Feedback';
+import { EmptyState, Skeleton } from './Feedback';
+import { LoadingArea } from './BrandLoader';
 
 export type Column<T> = {
   key: string;
@@ -24,12 +25,14 @@ type Props<T> = {
   onSelectedChange?: (s: Set<string>) => void;
   onRowClick?: (row: T) => void;
   empty?: ReactNode;
+  /** Yüklenirken iskelet satırlar ve global marka yükleyicisi gösterilir. */
+  loading?: boolean;
 };
 
 const hide = { sm: 'max-sm:hidden', md: 'max-md:hidden', lg: 'max-lg:hidden' };
 
 /** Sıralanabilir, seçilebilir, sayfalı tablo. */
-export function DataTable<T>({ rows, columns, rowKey, pageSize = 10, selectable, selected, onSelectedChange, onRowClick, empty }: Props<T>) {
+export function DataTable<T>({ rows, columns, rowKey, pageSize = 10, selectable, selected, onSelectedChange, onRowClick, empty, loading }: Props<T>) {
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 } | null>(null);
   const [page, setPage] = useState(0);
 
@@ -64,7 +67,7 @@ export function DataTable<T>({ rows, columns, rowKey, pageSize = 10, selectable,
 
   return (
     <div className="flex flex-col">
-      <div className="overflow-x-auto">
+      <LoadingArea loading={!!loading} label="Kayıtlar yükleniyor" className="overflow-x-auto">
         <table className="w-full border-collapse text-left">
           <thead>
             <tr className="border-b border-separator bg-bg-grouped">
@@ -85,7 +88,13 @@ export function DataTable<T>({ rows, columns, rowKey, pageSize = 10, selectable,
             </tr>
           </thead>
           <tbody>
-            {visible.map((r) => {
+            {loading && Array.from({ length: Math.min(pageSize, 8) }, (_, i) => (
+              <tr key={`sk${i}`} className="h-11 not-last:border-b not-last:border-separator">
+                {selectable && <td className="py-2 pl-4"><Skeleton className="size-4" /></td>}
+                {columns.map((c, j) => <td key={c.key} className={cn('px-3 py-2 first:pl-4 last:pr-4', c.hideBelow && hide[c.hideBelow])}><Skeleton className={cn('h-3', ['w-24', 'w-32', 'w-16', 'w-20'][(i + j) % 4])} /></td>)}
+              </tr>
+            ))}
+            {!loading && visible.map((r) => {
               const k = rowKey(r);
               const isSel = sel.has(k);
               return (
@@ -104,9 +113,9 @@ export function DataTable<T>({ rows, columns, rowKey, pageSize = 10, selectable,
             })}
           </tbody>
         </table>
-        {rows.length === 0 && (empty ?? <EmptyState icon={Inbox} title="Kayıt yok" message="Filtreleri değiştirip yeniden deneyin." />)}
-      </div>
-      {rows.length > pageSize && (
+        {!loading && rows.length === 0 && (empty ?? <EmptyState icon={Inbox} title="Kayıt yok" message="Filtreleri değiştirip yeniden deneyin." />)}
+      </LoadingArea>
+      {!loading && rows.length > pageSize && (
         <div className="flex items-center justify-between gap-3 border-t border-separator px-4 py-2.5">
           <span className="text-footnote text-label-secondary tabular-nums">
             {cur * pageSize + 1}–{Math.min(sorted.length, (cur + 1) * pageSize)} / {sorted.length}

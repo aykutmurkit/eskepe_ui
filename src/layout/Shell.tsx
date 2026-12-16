@@ -3,7 +3,7 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { CircleHelp, Lightbulb, LogOut, PanelLeft, Search, Settings, UserRound } from 'lucide-react';
 import { useMediaQuery } from '@/lib/theme';
 import { cn } from '@/lib/cn';
-import { Avatar, IconButton, Menu, Spinner } from '@/components/ui';
+import { Avatar, BrandLoader, IconButton, Menu } from '@/components/ui';
 import { Sidebar } from './Sidebar';
 import { AccentPicker } from './AccentPicker';
 import { CommandPalette, useCommandPalette } from './CommandPalette';
@@ -86,7 +86,7 @@ export function Shell() {
         <div className={cn('transition-[padding] duration-200 ease-spring', docked && panel && 'pr-[380px]')}>
         {/* Tam ekran sayfalar (ör. gelişmiş harita) kenar boşluğu olmadan araç çubuğunun altını doldurur. */}
         <main className={fullBleed ? 'h-[calc(100dvh-3.5rem)] overflow-hidden' : 'mx-auto max-w-[1440px] px-4 pt-6 pb-12 sm:px-6'}>
-          <Suspense fallback={<div className="grid h-64 place-items-center text-label-secondary"><Spinner size={28} /></div>}>
+          <Suspense fallback={<div className={cn('grid place-items-center', fullBleed ? 'h-full' : 'h-64')}><BrandLoader size={40} label="Sayfa yükleniyor" /></div>}>
             <div key={loc.pathname} className={cn('animate-fade-in', fullBleed && 'h-full')}>
               <Outlet />
             </div>

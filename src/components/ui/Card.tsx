@@ -2,13 +2,21 @@ import type { HTMLAttributes, ReactNode } from 'react';
 import { ChevronRight, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { cn } from '@/lib/cn';
+import { BrandLoader } from './BrandLoader';
 import { IconTile, type Tone } from './Feedback';
 
 /** Kart: kırık beyaz / kömür zemin üstünde 1px kenarlıklı yüzey, 8px köşe. */
-export function Card({ className, children, padded = true, ...rest }: HTMLAttributes<HTMLDivElement> & { padded?: boolean }) {
+/** Kart. `loading` verilirse içerik bulanıklaşır, ortada global marka yükleyicisi döner (string ise altına yazılır). */
+export function Card({ className, children, padded = true, loading, ...rest }: HTMLAttributes<HTMLDivElement> & { padded?: boolean; loading?: boolean | string }) {
   return (
-    <div {...rest} className={cn('rounded-lg border border-separator bg-bg-grouped-secondary shadow-sm', padded && 'p-5', className)}>
+    <div {...rest} aria-busy={!!loading || undefined} className={cn('rounded-lg border border-separator bg-bg-grouped-secondary shadow-sm', padded && 'p-5', loading && 'relative overflow-hidden', className)}>
       {children}
+      {loading && (
+        <div className="absolute inset-0 z-10 flex animate-fade-in flex-col items-center justify-center gap-3 bg-bg-grouped-secondary/70 backdrop-blur-[3px]">
+          <BrandLoader size={36} />
+          {typeof loading === 'string' && <span className="text-footnote font-medium text-label-secondary">{loading}</span>}
+        </div>
+      )}
     </div>
   );
 }

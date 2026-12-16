@@ -76,7 +76,7 @@ function LeafRow({ item, onNavigate }: { item: NavLeaf; onNavigate?: () => void 
   const active = isLeafActive(item.to, pathname, hash);
   return (
     <Link to={item.to} onClick={onNavigate} aria-current={active ? 'page' : undefined}
-      className={cn(rowCls, active ? 'is-active bg-fill-secondary font-medium text-label' : 'text-label-secondary hover:bg-fill-tertiary hover:text-label')}>
+      className={cn(rowCls, active ? 'is-active bg-accent-tint font-medium text-accent' : 'text-label-secondary hover:bg-fill-tertiary hover:text-label')}>
       <item.icon className="size-4 shrink-0 text-label-tertiary group-[.is-active]/i:text-accent" strokeWidth={1.5} />
       <span className="flex-1 truncate">{item.title}</span>
       {item.badge ? <span className="text-[12px] text-label-tertiary tabular-nums">{item.badge}</span> : null}
@@ -86,8 +86,9 @@ function LeafRow({ item, onNavigate }: { item: NavLeaf; onNavigate?: () => void 
 
 /** İç içe menü: üst satır aç/kapa; altlar solda ince bir kılavuz çizgisiyle girintili. */
 function ParentRow({ item, open, onToggle, onNavigate }: { item: NavParent; open: boolean; onToggle: () => void; onNavigate?: () => void }) {
-  const { pathname } = useLocation();
+  const { pathname, hash } = useLocation();
   const containsActive = item.children.some((c) => matchPath(leafPath(c.to), pathname));
+  const activeIdx = item.children.findIndex((c) => isLeafActive(c.to, pathname, hash));
   return (
     <>
       <button type="button" onClick={onToggle} aria-expanded={open}
@@ -97,7 +98,10 @@ function ParentRow({ item, open, onToggle, onNavigate }: { item: NavParent; open
         <ChevronRight className={cn('size-3.5 shrink-0 text-label-tertiary transition-transform duration-200', open && 'rotate-90')} strokeWidth={1.5} />
       </button>
       <Collapse open={open}>
-        <ul className="mt-px ml-[15px] flex flex-col gap-px border-l border-separator pl-2">
+        <ul className="relative mt-px ml-[15px] flex flex-col gap-px border-l border-separator pl-2">
+          {/* Kılavuz çizgi: üstten seçili satırın sonuna kadar marka renginde */}
+          <span aria-hidden className="pointer-events-none absolute -left-px top-0 w-px bg-accent transition-[height] duration-300 ease-spring"
+            style={{ height: activeIdx < 0 ? 0 : activeIdx * 33 + 32 }} />
           {item.children.map((c) => <li key={c.to}><LeafRow item={c} onNavigate={onNavigate} /></li>)}
         </ul>
       </Collapse>

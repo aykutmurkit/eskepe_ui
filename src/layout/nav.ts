@@ -1,6 +1,6 @@
 import {
   Activity, AppWindow, BarChart3, Bell, BellRing, Boxes, Bug, CalendarDays, ChartPie, ClipboardList, Component, Database, FileX, FormInput, Inbox, KanbanSquare,
-  KeyRound, LayoutDashboard, Map as MapIcon, MapPinned, List, ListChecks, ListCollapse, Lock, LogIn, MessageSquare, MousePointerClick, Navigation, Palette, ServerCrash, Settings,
+  KeyRound, LayoutDashboard, Loader, Map as MapIcon, MapPinned, List, ListChecks, ListCollapse, Lock, LogIn, MessageSquare, MousePointerClick, Navigation, Palette, ServerCrash, Settings,
   SlidersHorizontal, SquareMousePointer, Tag, TextCursorInput, ToggleRight, UserCog, UserX, Users, UserRound, type LucideIcon,
 } from 'lucide-react';
 
@@ -70,8 +70,9 @@ export const navTree: NavGroup[] = [
         key: 'components', title: 'Bileşenler', icon: Component,
         children: componentSections.map((c) => ({ to: `/components#${c.id}`, title: c.title, icon: c.icon, description: `Bileşenler · ${c.title}` })),
       },
+      { to: '/loaders', title: 'Yükleyiciler', icon: Loader, description: '11 marka animasyonu, global varsayılan, kart/tablo/tam ekran kullanımı.' },
       { to: '/foundations', title: 'Temeller', icon: Palette, description: 'Renk, tipografi, köşe ve materyal tokenları.' },
-      { to: '/login', title: 'Giriş ekranı', icon: LogIn, description: 'Cam kartlı oturum açma sayfası.' },
+      { to: '/login', title: 'Giriş ekranı', icon: LogIn, description: 'Giriş, iki adımlı doğrulama ve şifre sıfırlama (mock).' },
       {
         key: 'errors', title: 'Hatalar', icon: Bug, children: [
           { to: '/errors/401', title: 'Unauthorized', icon: Lock, description: '401 · Oturum açılmamış.' },

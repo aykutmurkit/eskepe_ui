@@ -21,7 +21,10 @@ function Thumb({ p, size = 44 }: { p: Product; size?: number }) {
   );
 }
 
+import { useMockLoad } from '@/lib/loader';
+
 export function ProductsPage() {
+  const [loading] = useMockLoad(1.4);
   const toast = useToast();
   const [rows, setRows] = useState(seed);
   const [view, setView] = useState<'grid' | 'list'>('grid');
@@ -82,7 +85,7 @@ export function ProductsPage() {
       {view === 'grid' ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           {visible.map((p) => (
-            <Card key={p.id} padded={false} className={`group overflow-hidden transition-shadow hover:shadow-md ${p.active ? '' : 'opacity-60'}`}>
+            <Card key={p.id} loading={loading} padded={false} className={`group overflow-hidden transition-shadow hover:shadow-md ${p.active ? '' : 'opacity-60'}`}>
               <div className="relative grid h-36 place-items-center" style={{ background: `linear-gradient(135deg, oklch(0.9 0.06 ${p.hue}), oklch(0.8 0.1 ${p.hue + 40}))` }}>
                 <Thumb p={p} size={64} />
                 <div className="absolute top-3 left-3">{stockBadge(p)}</div>
@@ -100,7 +103,7 @@ export function ProductsPage() {
           ))}
         </div>
       ) : (
-        <Card padded={false}><DataTable rows={visible} columns={columns} rowKey={(p) => p.id} onRowClick={setEdit} pageSize={12} /></Card>
+        <Card padded={false}><DataTable loading={loading} rows={visible} columns={columns} rowKey={(p) => p.id} onRowClick={setEdit} pageSize={12} /></Card>
       )}
 
       {edit && <ProductForm product={edit} isNew={!rows.some((r) => r.id === edit.id)} onClose={() => setEdit(null)} onSave={save} />}

@@ -55,7 +55,7 @@ export function Button({ variant = 'filled', size = 'md', destructive = false, l
         sizes[size],
         disabled && !loading ? 'border border-separator bg-fill-tertiary text-label-tertiary' : variantClass(variant, destructive),
         disabled && variant === 'plain' && 'bg-transparent',
-        full ? 'w-full min-w-0 flex-1' : 'shrink-0',
+        full ? 'w-full min-w-0' : 'shrink-0',
         className,
       )}
     >
