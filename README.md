@@ -11,6 +11,15 @@ npm run dev      # http://localhost:5180
 npm run build    # tip denetimi + production derlemesi
 ```
 
+## Yayın
+
+`main` dalına her push, sunucudaki Coolify'da otomatik olarak yayına çıkar: https://panel.45.131.1.205.sslip.io
+
+- Derleme: `Dockerfile` (Node 22 → nginx), ayar `deploy/nginx.conf`, sağlık kontrolü `/healthz`.
+- Kesintisiz: yeni sürüm sağlık kontrolünü geçmeden trafik ona verilmez; derleme patlarsa eski sürüm çalışmaya devam eder.
+- Geri alma: Coolify → Eskepe → panel → Deployments → Rollback.
+- Diğer dallar canlıya gitmez.
+
 ## Yapı
 
 ```
